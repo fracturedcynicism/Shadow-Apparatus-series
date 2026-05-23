@@ -1,0 +1,1798 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Shadow Apparatus</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --bg:#0b0b0d;
+  --bg-sidebar:#07070a;
+  --bg-sidebar-hover:#111116;
+  --bg-active:#161620;
+  --text:#c2b49a;
+  --text-dim:#7c705e;
+  --text-faint:#3d352a;
+  --accent:#a08060;
+  --accent-bright:#c8965c;
+  --border:#1e1b17;
+  --border-active:#3a3228;
+  --sidebar-w:270px;
+  --header-h:52px;
+  --font-body:Georgia,'Times New Roman',Times,serif;
+  --font-mono:'Courier New',Courier,monospace;
+}
+
+html{scroll-behavior:smooth;font-size:16px}
+
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--font-body);
+  min-height:100vh;
+  overflow-x:hidden;
+}
+
+/* ── STICKY TOP BAR ─────────────────────────────────── */
+.topbar{
+  position:fixed;top:0;left:0;right:0;height:var(--header-h);
+  background:rgba(7,7,10,0.97);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;
+  z-index:200;
+  backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);
+}
+
+.topbar-inner{
+  display:flex;align-items:center;gap:14px;
+  padding:0 18px;
+  width:100%;
+}
+
+.hamburger{
+  display:none;
+  background:none;border:none;cursor:pointer;
+  color:var(--text-dim);
+  font-size:18px;line-height:1;padding:4px 6px;
+  transition:color .2s;
+  flex-shrink:0;
+}
+.hamburger:hover{color:var(--text)}
+
+.topbar-title{
+  font-family:var(--font-mono);
+  font-size:11px;letter-spacing:.25em;
+  color:var(--text-dim);text-transform:uppercase;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.topbar-divider{
+  width:1px;height:18px;background:var(--border-active);flex-shrink:0;
+}
+.topbar-chapter{
+  font-family:var(--font-mono);
+  font-size:10px;letter-spacing:.15em;
+  color:var(--text-faint);text-transform:uppercase;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  transition:color .4s;
+}
+.topbar-chapter.active{color:var(--accent)}
+
+/* ── LAYOUT ─────────────────────────────────────────── */
+.layout{
+  display:flex;
+  padding-top:var(--header-h);
+  min-height:100vh;
+}
+
+/* ── SIDEBAR ─────────────────────────────────────────── */
+.sidebar{
+  position:fixed;
+  top:var(--header-h);left:0;
+  width:var(--sidebar-w);
+  height:calc(100vh - var(--header-h));
+  background:var(--bg-sidebar);
+  border-right:1px solid var(--border);
+  display:flex;flex-direction:column;
+  z-index:150;
+  transition:transform .3s cubic-bezier(.4,0,.2,1);
+  overflow:hidden;
+}
+
+.sidebar-scroll{
+  flex:1;
+  overflow-y:auto;
+  overflow-x:hidden;
+  padding:20px 0 40px;
+  scrollbar-width:thin;
+  scrollbar-color:var(--border) transparent;
+}
+.sidebar-scroll::-webkit-scrollbar{width:3px}
+.sidebar-scroll::-webkit-scrollbar-track{background:transparent}
+.sidebar-scroll::-webkit-scrollbar-thumb{background:var(--border-active);border-radius:2px}
+
+/* Book group */
+.sb-book{margin-bottom:6px}
+
+.sb-book-toggle{
+  display:flex;align-items:center;gap:8px;
+  width:100%;background:none;border:none;cursor:pointer;
+  padding:9px 18px 9px 16px;
+  color:var(--accent);
+  font-family:var(--font-mono);
+  font-size:9.5px;letter-spacing:.22em;text-transform:uppercase;
+  text-align:left;line-height:1.3;
+  transition:background .15s,color .15s;
+  border-left:2px solid transparent;
+}
+.sb-book-toggle:hover{background:var(--bg-sidebar-hover);color:var(--accent-bright)}
+.sb-book-toggle.active-book{border-left-color:var(--accent);background:var(--bg-active)}
+
+.sb-arrow{
+  font-size:8px;margin-left:auto;flex-shrink:0;
+  transition:transform .25s;color:var(--text-faint);
+}
+.sb-book-toggle.open .sb-arrow{transform:rotate(90deg)}
+
+.sb-parts{
+  overflow:hidden;
+  max-height:0;
+  transition:max-height .3s ease;
+}
+.sb-parts.open{max-height:600px}
+
+.sb-part-link{
+  display:block;
+  padding:6px 18px 6px 28px;
+  color:var(--text-faint);
+  font-family:var(--font-mono);
+  font-size:9px;letter-spacing:.12em;text-transform:uppercase;
+  text-decoration:none;line-height:1.4;
+  transition:color .15s,background .15s,border-color .15s;
+  border-left:2px solid transparent;
+  margin-left:0;
+}
+.sb-part-link:hover{color:var(--text-dim);background:var(--bg-sidebar-hover)}
+.sb-part-link.active{
+  color:var(--accent-bright);
+  border-left-color:var(--accent-bright);
+  background:var(--bg-active);
+}
+
+.sidebar-footer{
+  padding:14px 18px;border-top:1px solid var(--border);
+  font-family:var(--font-mono);font-size:9px;letter-spacing:.12em;
+  color:var(--text-faint);
+}
+
+/* Overlay for mobile */
+.sidebar-overlay{
+  display:none;
+  position:fixed;inset:0;
+  background:rgba(0,0,0,.7);
+  z-index:140;
+  opacity:0;
+  transition:opacity .3s;
+}
+.sidebar-overlay.visible{opacity:1}
+
+/* ── MAIN CONTENT ─────────────────────────────────────── */
+.main{
+  margin-left:var(--sidebar-w);
+  flex:1;
+  min-width:0;
+}
+
+.content{
+  max-width:700px;
+  margin:0 auto;
+  padding:60px 50px 120px;
+}
+
+/* ── NOVEL TITLE BLOCK ────────────────────────────────── */
+.novel-masthead{
+  text-align:center;
+  padding:60px 0 50px;
+  border-bottom:1px solid var(--border);
+  margin-bottom:0;
+}
+.novel-masthead-eyebrow{
+  font-family:var(--font-mono);
+  font-size:10px;letter-spacing:.35em;
+  color:var(--text-faint);text-transform:uppercase;
+  margin-bottom:18px;
+}
+.novel-masthead-title{
+  font-family:var(--font-mono);
+  font-size:clamp(22px,4vw,36px);
+  letter-spacing:.3em;
+  color:var(--text);
+  text-transform:uppercase;
+  font-weight:normal;
+  line-height:1.2;
+}
+.novel-masthead-rule{
+  margin:24px auto 0;
+  width:180px;height:1px;
+  background:linear-gradient(90deg,transparent,var(--accent),transparent);
+}
+
+/* ── BOOK HEADER ──────────────────────────────────────── */
+.book-header{
+  padding:70px 0 30px;
+}
+.book-eyebrow{
+  font-family:var(--font-mono);
+  font-size:10px;letter-spacing:.3em;
+  color:var(--text-faint);text-transform:uppercase;
+  margin-bottom:10px;
+}
+.book-title{
+  font-family:var(--font-mono);
+  font-size:clamp(16px,3vw,22px);
+  letter-spacing:.25em;
+  color:var(--accent);
+  text-transform:uppercase;
+  font-weight:normal;
+  line-height:1.4;
+}
+.book-rule{
+  margin-top:20px;
+  height:1px;
+  background:var(--border);
+  position:relative;
+}
+.book-rule::after{
+  content:'';
+  position:absolute;left:0;top:0;
+  width:60px;height:1px;
+  background:var(--accent);
+}
+
+/* ── PART HEADER ──────────────────────────────────────── */
+.part-header{
+  padding:52px 0 28px;
+}
+.part-rule-top{
+  height:1px;background:var(--border);margin-bottom:48px;
+}
+.part-label{
+  font-family:var(--font-mono);
+  font-size:10px;letter-spacing:.3em;
+  color:var(--text-faint);text-transform:uppercase;
+  margin-bottom:6px;
+}
+.part-title{
+  font-family:var(--font-mono);
+  font-size:clamp(12px,2vw,16px);
+  letter-spacing:.2em;
+  color:var(--text-dim);
+  text-transform:uppercase;
+  font-weight:normal;
+}
+
+/* ── BODY TEXT ────────────────────────────────────────── */
+.prose p{
+  font-size:17px;
+  line-height:1.88;
+  color:var(--text);
+  margin-bottom:1.5em;
+  text-align:justify;
+  hyphens:auto;
+  -webkit-hyphens:auto;
+  font-variant-ligatures:common-ligatures;
+}
+
+.prose p:first-of-type::first-letter{
+  font-size:3.2em;
+  line-height:.75;
+  float:left;
+  margin-right:8px;
+  margin-top:4px;
+  font-family:Georgia,serif;
+  color:var(--accent);
+}
+
+.section-prose .prose p:first-of-type::first-letter{
+  /* only on first part of each book */
+  display:none;
+}
+
+.book-first-part .prose p:first-of-type::first-letter{
+  display:block;
+}
+
+/* Short / em-dash standalone lines */
+.prose p.standalone{
+  text-align:center;
+  letter-spacing:.15em;
+  font-family:var(--font-mono);
+  font-size:13px;
+  color:var(--text-faint);
+  margin:2em 0;
+}
+
+/* Liquidate lines */
+.prose p.classify{
+  font-family:var(--font-mono);
+  font-size:13px;letter-spacing:.2em;
+  color:#7a3a3a;
+  text-align:center;
+  margin:1.8em 0;
+  text-transform:uppercase;
+}
+
+/* Book end divider */
+.book-end-rule{
+  margin:60px 0 0;
+  text-align:center;
+}
+.book-end-rule-line{
+  display:block;
+  font-family:var(--font-mono);
+  font-size:9px;letter-spacing:.3em;
+  color:var(--text-faint);
+  margin-bottom:12px;
+}
+.book-end-label{
+  font-family:var(--font-mono);
+  font-size:10px;letter-spacing:.3em;
+  color:var(--text-faint);
+  text-transform:uppercase;
+}
+
+/* ── RESPONSIVE ───────────────────────────────────────── */
+@media(max-width:860px){
+  .sidebar{transform:translateX(-100%)}
+  .sidebar.open{transform:translateX(0)}
+  .sidebar-overlay{display:block}
+  .main{margin-left:0}
+  .content{padding:40px 24px 100px}
+  .hamburger{display:block}
+  .novel-masthead{padding:40px 0 36px}
+}
+
+@media(max-width:480px){
+  .content{padding:32px 18px 100px}
+  .prose p{font-size:16px;line-height:1.8}
+}
+
+/* ── SCROLLBAR ────────────────────────────────────────── */
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border-active);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--text-faint)}
+
+/* ── SELECTION ────────────────────────────────────────── */
+::selection{background:#3a2d1e;color:var(--accent-bright)}
+
+/* ── READING PROGRESS BAR ─────────────────────────────── */
+.progress-bar{
+  position:fixed;top:var(--header-h);left:0;right:0;
+  height:2px;z-index:300;
+  background:transparent;
+}
+.progress-fill{
+  height:100%;width:0%;
+  background:linear-gradient(90deg,var(--accent),var(--accent-bright));
+  transition:width .1s linear;
+}
+
+</style>
+</head>
+<body>
+
+<!-- Top bar -->
+<header class="topbar">
+  <div class="topbar-inner">
+    <button class="hamburger" id="hamburgerBtn" aria-label="Toggle navigation">&#9776;</button>
+    <span class="topbar-title">The Shadow Apparatus</span>
+    <span class="topbar-divider" id="topDivider"></span>
+    <span class="topbar-chapter" id="topChapter"></span>
+  </div>
+</header>
+
+<!-- Reading progress bar -->
+<div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+
+<!-- Sidebar overlay -->
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+<!-- Sidebar -->
+<nav class="sidebar" id="sidebar" aria-label="Chapter navigation">
+  <div class="sidebar-scroll">
+
+    <div class="sb-book" id="sb-book1">
+      <button class="sb-book-toggle open" data-target="sb-parts-1" aria-expanded="true">
+        Book&nbsp;One&nbsp;·&nbsp;The&nbsp;Seam <span class="sb-arrow">&#9654;</span>
+      </button>
+      <div class="sb-parts open" id="sb-parts-1">
+        <a class="sb-part-link" href="#book1">Title Page</a>
+        <a class="sb-part-link" href="#b1p1">I. The Anomaly</a>
+        <a class="sb-part-link" href="#b1p2">II. The Cipher</a>
+        <a class="sb-part-link" href="#b1p3">III. The Violence</a>
+        <a class="sb-part-link" href="#b1p4">IV. The Seam Opens</a>
+      </div>
+    </div>
+
+    <div class="sb-book" id="sb-book2">
+      <button class="sb-book-toggle" data-target="sb-parts-2" aria-expanded="false">
+        Book&nbsp;Two&nbsp;·&nbsp;The&nbsp;Extraction <span class="sb-arrow">&#9654;</span>
+      </button>
+      <div class="sb-parts" id="sb-parts-2">
+        <a class="sb-part-link" href="#book2">Title Page</a>
+        <a class="sb-part-link" href="#b2p1">I. The Hunt Begins</a>
+        <a class="sb-part-link" href="#b2p2">II. The Seam Opens</a>
+        <a class="sb-part-link" href="#b2p3">III. The Market Chase</a>
+        <a class="sb-part-link" href="#b2p4">IV. The Window</a>
+        <a class="sb-part-link" href="#b2p5">V. The Reconnaissance</a>
+        <a class="sb-part-link" href="#b2p6">VI. The Airport</a>
+        <a class="sb-part-link" href="#b2p7">VII. The Crow &amp; The Engineer</a>
+        <a class="sb-part-link" href="#b2p8">VIII. The Reckoning</a>
+        <a class="sb-part-link" href="#b2p9">IX. The Reckoning Continues</a>
+        <a class="sb-part-link" href="#b2p10">X. The Delivery</a>
+      </div>
+    </div>
+
+    <div class="sb-book" id="sb-book3">
+      <button class="sb-book-toggle" data-target="sb-parts-3" aria-expanded="false">
+        Book&nbsp;Three&nbsp;·&nbsp;The&nbsp;Fall <span class="sb-arrow">&#9654;</span>
+      </button>
+      <div class="sb-parts" id="sb-parts-3">
+        <a class="sb-part-link" href="#book3">Title Page</a>
+        <a class="sb-part-link" href="#b3p1">I. Colombo</a>
+        <a class="sb-part-link" href="#b3p2">II. The Convergence</a>
+        <a class="sb-part-link" href="#b3p3">III. The Burn</a>
+        <a class="sb-part-link" href="#b3p4">IV. The Maintenance Window</a>
+        <a class="sb-part-link" href="#b3p5">V. The Second Message</a>
+        <a class="sb-part-link" href="#b3p6">VI. The Last Move</a>
+        <a class="sb-part-link" href="#b3p7">VII. The Return</a>
+        <a class="sb-part-link" href="#b3p8">VIII. The Flight</a>
+        <a class="sb-part-link" href="#b3p9">IX. The Trial</a>
+        <a class="sb-part-link" href="#b3p10">X. The Seam Closes</a>
+        <a class="sb-part-link" href="#b3p11">XI. The Seam Opens Again</a>
+        <a class="sb-part-link" href="#epilogue">Epilogue</a>
+      </div>
+    </div>
+
+  </div>
+  <div class="sidebar-footer">THE SHADOW APPARATUS &nbsp;·&nbsp; A NOVELLA</div>
+</nav>
+
+<!-- Main content -->
+<div class="layout">
+<main class="main">
+<div class="content">
+
+  <!-- Novel masthead -->
+  <div class="novel-masthead" id="top">
+    <div class="novel-masthead-eyebrow">A NOVELLA</div>
+    <div class="novel-masthead-title">THE SHADOW APPARATUS</div>
+    <div class="novel-masthead-rule"></div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════════ -->
+  <!-- BOOK ONE                                                  -->
+  <!-- ════════════════════════════════════════════════════════ -->
+
+  <section id="book1">
+    <div class="book-header">
+      <div class="book-eyebrow">THE SHADOW APPARATUS</div>
+      <div class="book-title">Book One: The Seam</div>
+      <div class="book-rule"></div>
+    </div>
+
+    <!-- Part One -->
+    <section id="b1p1" class="section-prose book-first-part">
+      <div class="part-header">
+        <div class="part-label">Part One</div>
+        <div class="part-title">The Anomaly</div>
+      </div>
+      <div class="prose">
+        <p>The intercept room on the fourth floor of the IB headquarters in Delhi was silent except for the hum of the Siemens decryption machine and the sound of papers sliding across the desk. Pronab Chatterjee sat alone at 2:47 in the morning, reading embassy cables marked RESTRICTED. His left ear was angled toward the document—not by choice, but because the right ear was deaf to subtlety. The hearing in that ear was fine; it was the frequencies that had abandoned him. Everything came through that side now in a muted register, like listening to a radio with the volume turned down.</p>
+        <p>The coffee had gone cold. He drank it anyway.</p>
+        <p>Four codebook compromises in the last ninety days. Not accidents. Not routine failures. A pattern that shouldn't exist because his system was designed to prevent it. The pattern was the anomaly. The anomaly was the fissure.</p>
+        <p>Pronab ran his index finger under the dates: June 14th, July 3rd, July 28th, August 9th. Intervals of 15, 25, and 12 days. Irregular enough to avoid detection if you weren't looking for it. Regular enough that someone was moving with intention.</p>
+        <p>The first compromise was the US Embassy cipher clerk named Webb—recruited in 1961, turned in early 1963. His codebook was duplicated by KGB handlers in Moscow. That was known. That was accepted. It happened. You lost an asset, you rotated the cipher, you moved on.</p>
+        <p>The second compromise was deeper. A diplomat in the Indian Mission to the United Nations—a man named Sharma who'd been posted to New York with his wife. The cable traffic suggested he'd been approached at a reception, had drinks with a woman, woke up in a hotel room he didn't remember entering, and found himself with photographs in an envelope and a Soviet visa application on his desk. By the time he'd been extracted and interviewed, the KGB had everything: embassy codebooks, diplomatic pouch schedules, the names of three agents working inside the Indian government. Sharma hung himself in a safe house in Bombay.</p>
+        <p>The third compromise was Ambassador Menon himself. Not Sharma. Not a clerk. The Ambassador. A man with access to the Prime Minister's office. The intelligence assessment suggested he was being handled—not turned, not blackmailed. Handled. Which meant somewhere there was a Soviet case officer with his hand on the strings, pulling them gently, making Menon dance to music only the two of them could hear.</p>
+        <p>And the fourth—</p>
+        <p>The fourth was the cipher clerk at the Ministry of Defense.</p>
+        <p>Pronab leaned back in his chair. The metal hinges creaked. His shoulder ached—a phantom ache from the bomb blast in 1952, eleven years ago, but his body kept the clock running. Kept the memory in the bone.</p>
+        <p>The pattern wasn't coincidence. The pattern was proof of a capability.</p>
+        <p>He'd designed the counterintelligence protocols himself. In 1958, after the minor Chinese penetration had been exposed, Pronab had been tasked with a structural overhaul. He'd built the system around geographic threats: Pakistan to the west, China to the north. He'd built it around ideology: communist cells, radical leftists, anyone with a hammer and sickle in their eyes. He'd built walls against overt recruitment, against traditional espionage craft. He'd built a system to catch spies the way you caught thieves—watching for the break-in, the crude hand reaching for the crown jewels.</p>
+        <p>What he hadn't built a system for was seduction.</p>
+        <p>The Soviets weren't stealing the codebooks. They were being given them. Handed over by men who'd been seduced into compliance. Not through ideology. Through proximity. Through prestige. Through the careful administration of a woman's attention and a man's weakness.</p>
+        <p>Pronab understood, in the way you understand a betrayal—fully and all at once—that his architecture had failed.</p>
+        <p>He stood and walked to the window. Delhi at 3 AM was a different city. The heat had bled out of it. The air was almost cool. Somewhere in the suburbs, a train whistle. Somewhere else, a dog barking in sequences of three.</p>
+        <p>He didn't hear the footsteps behind him until the man was already speaking.</p>
+        <p>"Working late, Chatterjee?"</p>
+        <p>Pronab turned. The duty officer, Basu, stood in the doorway with a flask of tea and an expression of mild disapproval. Basu was sixty-two and had worked in the building since before India was independent. He looked at the intercept files spread across the desk and said nothing. There were things you didn't ask about.</p>
+        <p>"Couldn't sleep," Pronab said.</p>
+        <p>"No one can in this building. We're all insomniacs now." Basu set the flask on a side table. "The Director wants the embassy report by eight. Something about an incident at the Soviet Embassy. Diplomatic reception."</p>
+        <p>Pronab nodded.</p>
+        <p>"A man was drunk," Basu continued. "Made a scene. They had to ask him to leave. Probable KGB. Probably testing reactions."</p>
+        <p>Pronab's body went still. Not consciously—a physical response before the thinking part caught up. The hearing loss meant his body often knew things before his mind did. The body didn't need audio cues. The body just knew.</p>
+        <p>"Which reception?" Pronab asked.</p>
+        <p>"The one tonight. Red carpet business. They were celebrating something." Basu gestured vaguely. "Your presence was requested. You didn't go."</p>
+        <p>"I had work."</p>
+        <p>"Yes. I can see that." Basu looked at the papers again. "Be careful with those files, Chatterjee. Some of them are only supposed to be read in the secured rooms."</p>
+        <p>After Basu left, Pronab didn't return to the desk. He walked instead to the bathroom and took two doxepam tablets from a bottle he kept in a locked drawer—prescribed by a doctor whose name Pronab paid in cash to forget. The pills dissolved on his tongue, tasting of chalk and regret. Somewhere in his chest, a door opened to the Calcutta summer of 1947.</p>
+        <p>He didn't go back to the intercepts.</p>
+        <p>Instead, he drove to the Soviet Embassy in the pale, toxic light of pre-dawn Delhi. The gates were guarded. The guards recognized him and waved him through without stopping. Pronab was IB. IB went where it wanted.</p>
+        <p>The reception area was empty except for a cleaner, pushing a mop across the marble floor in lazy circles. Pronab showed his credentials to a Soviet functionary who appeared from somewhere in the depths of the building, yawning.</p>
+        <p>"I'm looking for information about a guest," Pronab said in English. "A Soviet national. A man. Made a disturbance."</p>
+        <p>The functionary's English was textbook and accented. "I am not aware of any disturbance. Perhaps you have incorrect information."</p>
+        <p>"Perhaps. What's your name?"</p>
+        <p>"Petrov."</p>
+        <p>"Are you?"</p>
+        <p>Petrov didn't blink. "That is the name I use here."</p>
+        <p>Pronab nodded. Professional courtesy. They both understood the mechanics. "The man who left early. Drunk. Which department?"</p>
+        <p>"I cannot provide information about Soviet personnel."</p>
+        <p>"You just told me there was a disturbance."</p>
+        <p>"I did no such thing."</p>
+        <p>Pronab turned to leave, then paused. "What was the celebration about?"</p>
+        <p>"Cultural exchange. A visiting delegation."</p>
+        <p>Pronab reached the car. The sun was rising somewhere behind the smog layer. The city was beginning to move again—bicycle rickshaws, early buses, a vendor wheeling a cart of tea. He sat in the driver's seat and didn't start the engine. His left ear was ringing, a sound like metal scraping glass. The medication was working. The tremor in his hands had stopped. But the ringing persisted. It always persisted.</p>
+        <p>At six in the morning, he called the Ministry of External Affairs. The Minister's office was not yet open. He called back at seven. At seven-thirty, he had a name.</p>
+        <p>The Soviet pressed attaché who'd been at the reception was a man named Yuri Bezmenov. Career Foreign Service. Stationed in Delhi for two years. No flag on the file. No previous incidents.</p>
+        <p>Pronab's hands were steady when he hung up the phone. They remained steady for the next eighteen hours, through briefings and phone calls and a meeting with his superior, the IB chief, who asked him why he was asking questions about Soviet Embassy personnel.</p>
+        <p>"Routine," Pronab said.</p>
+        <p>"Routine doesn't happen at six in the morning."</p>
+        <p>"I couldn't sleep."</p>
+        <p>The IB chief—a man named Mohan, thin and surgical in his thinking—studied Pronab's face the way a jeweler studies a stone. "Your hearing aid battery needs replacing."</p>
+        <p>"I don't use a hearing aid."</p>
+        <p>"No. You don't. You compensate instead. Aggressively. It makes you seem more dangerous than you are. That's useful in this work. But it also makes people uncomfortable around you. They can sense the compensation. They know something is missing."</p>
+        <p>Pronab said nothing.</p>
+        <p>"Be careful, Chatterjee. Men who are missing something are often too hungry to notice the trap."</p>
+        <p>That night, Pronab returned to the Soviet Embassy. Alone. Unarmed except for the knife he kept in his boot and the Webley .38 he carried in the shoulder holster under his shirt. The gun was old, manufactured in 1943, but it was reliable. Unlike people, unlike systems, unlike his own architecture, the gun did what it was supposed to do.</p>
+        <p>He parked two blocks away and approached on foot. The embassy guards were the same, and they recognized him again. But this time one of them—a younger man, maybe twenty-four—made a radio call before waving him through. Protocol had changed. They were expecting interference.</p>
+        <p>The reception had been moved to a different hall. It was ongoing, despite the hour. Soviet parties never respected sleep. Pronab's credentials got him into the building. He took off his shoes—an Indian habit carried forward, removing the shoes before entering a space—and moved through the corridors in his socks.</p>
+        <p>He found the reception in a room lit with soft yellow light and populated by diplomats, Indian intellectuals, and women in expensive saris whose faces suggested they'd been selected for the evening. A Soviet orchestra was playing something Brahms-inflected and mournful. A man in a white suit was standing near the bar, drinking vodka in the way Russians drank vodka: as if it were medicine.</p>
+        <p>The man looked up and saw Pronab. For a moment, nothing moved. Then the man's mouth opened into something that might have been a smile, and he walked toward Pronab with his hand extended.</p>
+        <p>"You came," the man said. His English was accented but fluent. "I was hoping you would come."</p>
+        <p>Pronab didn't shake his hand. He was listening, but the noise of the reception—the orchestra, the voices, the clinking of glasses—had collapsed all the frequencies he could hear into a soup of unintelligible sound. He watched the man's mouth move.</p>
+        <p>"I'm sorry. It's loud. I missed most of that."</p>
+        <p>The man—presumably Bezmenov—gestured toward a side corridor. They moved into a space where the sound of the party became muted, something happening in another world. The corridor was lined with photographs of Soviet leaders and smiling cosmonauts.</p>
+        <p>"You are Pronab Chatterjee," Bezmenov said. "Deputy Director of Operations for the Intelligence Bureau of India. You are forty-six years old. You were born in Bengal in 1917. You have progressive hearing loss in your left ear due to acoustic trauma sustained in 1952. You have been taking doxepam for eight years for anxiety and sleep disturbance related to Partition trauma. You are unmarried. You have no children. You have no living family. You speak four languages and read diplomatic cables by choice at three in the morning when sleep abandons you."</p>
+        <p>Pronab felt the blood drain from his face. The information was too precise. Too current. Which meant they had someone inside. Which meant—</p>
+        <p>"You are wondering how I know these things," Bezmenov said. "The answer is that I am KGB, and the KGB knows more about you than you know about yourself. They know about the medicine you take. They know about the girl you saw dragged from a window during the riots. They know about the bomb that took your hearing. They know about the protocols you designed in 1958 that failed to account for their methods. They know that you realize, right now, sitting in your chair at three in the morning, that your entire career has been predicated on a misunderstanding of how the world actually works."</p>
+        <p>"Why are you telling me this?"</p>
+        <p>"Because," Bezmenov said, "I am tired of lying."</p>
+        <p>The man's face had the shape of a breakdown. His eyes were glass—completely transparent, completely empty. He was functioning on the momentum of words, not the momentum of will. Pronab had seen this before. In Calcutta, in 1947, in the faces of men who'd been pushed past the boundary of what the human psyche could hold.</p>
+        <p>"Show me," Pronab said.</p>
+        <p>Bezmenov reached into his jacket and withdrew a leather folder. He handed it to Pronab. Inside were photographs—dozens of them. Indian intellectuals, journalists, politicians. Names written under each photograph in Cyrillic and English. And next to each name, a notation.</p>
+        <p class="classify">LIQUIDATE. LIQUIDATE. LIQUIDATE.</p>
+        <p>Some were marked AFTER. Some were marked IMMEDIATE.</p>
+        <p>Pronab's hands were shaking. The folder was shaking. He looked for a name and found it: Ravi Majumdar. Journalist. Communist sympathizer. On the execution list. Marked AFTER.</p>
+        <p>"Why are you showing me this?"</p>
+        <p>"Because I have been thinking," Bezmenov said, "and I have concluded that I am not a good man. And when you realize you are not a good man, you have only two choices: you can continue to be a bad man, or you can become something else. I am trying to become something else."</p>
+        <p>Behind them, in the reception hall, the orchestra stopped playing. There was a moment of silence, and then applause. The sound of people who didn't know they were living at the end of something.</p>
+        <p>A woman appeared at the end of the corridor. She was elegant, dark-haired, and her hand was not visible beneath her sari. Pronab understood the implication. She was armed, or she had access to someone who was.</p>
+        <p>Bezmenov's eyes changed. The glass cleared. He was suddenly fully present, and his presence was terrifying.</p>
+        <p>"You have to leave now," Bezmenov said. "Go back to your car. Drive home. Destroy the folder or memorize it. But go now, because if you stay, I will be shot, and you will be imprisoned, and nothing that either of us is trying to do will matter."</p>
+        <p>Pronab didn't move. He was staring at the woman, at Bezmenov, at the folder in his hands, trying to calculate the probability that any of this was not a trap. The calculation was impossible. There were too many variables. His hearing loss meant he couldn't pick up the subtle audio cues that might indicate deception. He was operating in darkness.</p>
+        <p>"Go," Bezmenov said again, and this time his voice carried the weight of finality.</p>
+        <p>Pronab walked back through the reception, past the diplomats and intellectuals and beautiful women, past the orchestra that was beginning to play again—something by Shostakovich, heavy and deliberate—and out through the entrance. He put his shoes back on outside. He didn't run. Running would draw attention. He walked to the car and drove home with the folder on the passenger seat.</p>
+        <p>In his apartment, he read through the entire list. Forty-three names. Indian citizens. Some were known communists. Some were journalists. Some were writers. Some were people he had known, or known of, from his time in Calcutta before the partition.</p>
+        <p>And yes, there was another list. This one was shorter. Only seven names. And his was the fourth one.</p>
+        <p class="classify">NEUTRALIZE—UNRELIABLE, EXPOSURE RISK.</p>
+        <p>Pronab sat on the floor of his apartment and didn't move for four hours. Then he took another doxepam and waited for sleep that didn't come.</p>
+      </div>
+    </section>
+
+    <!-- Part Two -->
+    <section id="b1p2" class="section-prose">
+      <div class="part-header">
+        <div class="part-rule-top"></div>
+        <div class="part-label">Part Two</div>
+        <div class="part-title">The Cipher</div>
+      </div>
+      <div class="prose">
+        <p>The next morning, Pronab went to work as if the previous night had not occurred. The intercept files were waiting on his desk. Four codebook compromises. The pattern was still there, still glowing with the light of his own failure. He read through each one methodically, making notes, marking the dates.</p>
+        <p>His superior, Mohan, appeared at his door at 10:47 AM.</p>
+        <p>"The Director wants a briefing on the codebook compromises," Mohan said. "In one hour. Conference room."</p>
+        <p>"What does he want to know?"</p>
+        <p>"Everything. He's concerned. Three of the four compromised codes involved embassy communications. The fourth involved defense attaché cables. He wants to know how this is possible."</p>
+        <p>Pronab nodded. "Tell him I'll have something ready."</p>
+        <p>Mohan didn't leave. He sat in the chair across from Pronab's desk and folded his hands.</p>
+        <p>"The Soviet Embassy made a complaint this morning," Mohan said. "They said an IB officer—unnamed—entered the building last night without authorization, questioned personnel, and potentially removed sensitive materials."</p>
+        <p>"What did you tell them?"</p>
+        <p>"That we would investigate. That if it was true, it was unauthorized. That we apologize for the breach of diplomatic protocol."</p>
+        <p>"And did you investigate?"</p>
+        <p>"I'm investigating now." Mohan's eyes were steady. "Were you at the Soviet Embassy last night, Chatterjee?"</p>
+        <p>"Yes."</p>
+        <p>"Why?"</p>
+        <p>"I was following a lead on one of the codebook compromises. I believed the compromised ambassador might have been approached at a Soviet social function."</p>
+        <p>"And was he?"</p>
+        <p>Pronab told him part of the truth. The part that didn't include Bezmenov or the execution lists or the folder. The part that included the suspicion of a cultivation operation and the need to gather intelligence on possible case officers. Mohan listened without interrupting. When Pronab finished, Mohan stood.</p>
+        <p>"Don't go back there," Mohan said. "Not alone. Not at night. Not without official sanction. The Soviets are looking for an excuse to declare you persona non grata. Give them one, and your career ends."</p>
+        <p>"Understood."</p>
+        <p>After Mohan left, Pronab opened his drawer and looked at the bottle of doxepam. He took one tablet. Then another. The dosage was climbing. He was aware of it the way you're aware of going deaf—gradually, then all at once.</p>
+        <p>The briefing was scheduled for noon. Pronab prepared a presentation that focused on the technical mechanics of the compromise: cipher rotation patterns, the timing of codebook distribution, the probable identity of the person handling the information on the Soviet side. He identified no culprits. He named no suspects. He simply laid out the operational structure of a network that shouldn't exist because his own protocols were supposed to prevent it.</p>
+        <p>The Director—a man named Prakash, who'd come up through military intelligence before moving to the IB—listened to the entire briefing without asking questions. When Pronab finished, Prakash leaned back in his chair.</p>
+        <p>"So we have a systematic penetration of our diplomatic codes," Prakash said. "And you don't know who's running it."</p>
+        <p>"Not yet."</p>
+        <p>"But you suspect."</p>
+        <p>"I suspect the penetration is deeper than these four compromises suggest."</p>
+        <p>"How deep?"</p>
+        <p>Pronab paused. This was the moment. This was where he could tell Prakash about Bezmenov, about the execution lists, about the structural failure of his own protocols. This was where he could put the burden on someone else's shoulders.</p>
+        <p>Instead, he said, "I need authorization to expand the investigation."</p>
+        <p>"You have it," Prakash said. "But quietly. If the Soviets know we're actively investigating a penetration at this level, they'll either accelerate their timeline or they'll burn everything and start over. Either way, we lose."</p>
+        <p>Pronab left the building at 4 PM. He didn't go home. He went to a newspaper office in Old Delhi—a small operation run by a man named Sarkar, who'd been a stringer for The Statesman before drinking and debt had forced him into independent journalism. Pronab had saved Sarkar from arrest during a morals charge in 1958. They had an understanding.</p>
+        <p>Sarkar was in the back office, surrounded by the detritus of a life spent chasing stories: old newspapers, coffee cups stained with rings, a typewriter that hadn't been cleaned in years.</p>
+        <p>"I need to reach someone," Pronab said. "Someone who's in trouble. Someone the KGB is looking for."</p>
+        <p>Sarkar didn't ask questions. He reached for a phone that looked like it had been salvaged from a scrapyard.</p>
+        <p>"Give me a name," Sarkar said.</p>
+        <p>"Bezmenov. Yuri. Soviet attaché."</p>
+        <p>Sarkar dialed. He spoke to someone in rapid Hindi that Pronab's hearing couldn't quite capture. Then he hung up and wrote an address on a piece of paper. It was in a part of Delhi that Pronab didn't know, somewhere in the sprawl of the outer city.</p>
+        <p>"He's there," Sarkar said. "But he won't be there long. Apparently, he's being moved."</p>
+        <p>"By who?"</p>
+        <p>"By everyone. The Soviet Embassy wants him dead. The local police have been paid to find him. And someone else—maybe the intelligence people—they're looking too. The boy is a lightning rod."</p>
+        <p>Pronab drove to the address. It was a safe house—a nondescript bungalow in a neighborhood where the houses all looked the same. There was a man at the gate, armed, with the bearing of someone who'd been trained but was now operating outside of official channels.</p>
+        <p>Pronab approached with his credentials already in his hand.</p>
+        <p>"I'm IB," Pronab said. "I need to speak with the man inside."</p>
+        <p>The guard looked at him. "No one is supposed to know about this place."</p>
+        <p>"I do. Let me in."</p>
+        <p>The guard hesitated, then used a radio. Someone on the other end responded. The guard nodded and stepped aside.</p>
+        <p>Bezmenov was in the basement, sitting on a cot, looking worse than he had the night before. The man's hands were shaking. He'd been given tea in a metal cup, but he wasn't drinking it.</p>
+        <p>"You came back," Bezmenov said.</p>
+        <p>"Where is the folder?"</p>
+        <p>"I don't have it anymore."</p>
+        <p>"Who does?"</p>
+        <p>"The British. I contacted them through a back channel. They have everything: the execution lists, the names of every asset the KGB has turned in India, the files on every case officer stationed in Delhi. Everything."</p>
+        <p>Pronab sat on a chair that was positioned across the cot. His hands were steady. The medication was doing its work. The tremor had stopped. The anxiety had been chemically flattened.</p>
+        <p>"Why?" Pronab asked.</p>
+        <p>"Because I realized something," Bezmenov said. "I realized that the KGB didn't choose to operate this way because it was morally sound. The KGB chose to operate this way because it was effective. And effective evil is still evil. And I have spent the last ten years of my life being effective at evil."</p>
+        <p>"So you're defecting."</p>
+        <p>"Yes."</p>
+        <p>"To the British."</p>
+        <p>"To whoever will take me. The British seem willing. But the Soviets will kill me before I can reach them. Which is where you come in."</p>
+        <p>"I'm not extracting you."</p>
+        <p>"You are," Bezmenov said. "Because if you don't, I die, and the execution lists die with me. And your friend Ravi Majumdar and forty-two other people get liquidated over the next six months. Because that's what happens. The KGB executes the people on its lists. It always does."</p>
+        <p>Pronab stood and walked to the basement window. Outside, the guard was pacing. The sun was setting. The sky had turned the color of rust.</p>
+        <p>"If I extract you," Pronab said, "my career ends."</p>
+        <p>"Your career already ended," Bezmenov said. "You just don't know it yet. The moment you realized your protocols failed, the moment you understood the depth of the penetration, your career became a liability to your agency. They're going to try to bury this. They're going to arrest someone low-level, announce a success, and move on. But you know the truth. You know it goes deeper. And that knowledge makes you dangerous."</p>
+        <p>Pronab didn't respond. He was listening to a sound that wasn't there—the phantom roar of a bomb, the sensation of his eardrum being blown inward, the light that comes at the moment of trauma.</p>
+        <p>"I'll arrange extraction," Pronab said. "The British will take you?"</p>
+        <p>"They've already agreed."</p>
+        <p>"Then we move tonight."</p>
+      </div>
+    </section>
+
+    <!-- Part Three -->
+    <section id="b1p3" class="section-prose">
+      <div class="part-header">
+        <div class="part-rule-top"></div>
+        <div class="part-label">Part Three</div>
+        <div class="part-title">The Violence</div>
+      </div>
+      <div class="prose">
+        <p>The safe house where Bezmenov was being held was compromised by 9 PM. Pronab didn't know how. Later, he would learn that a local police officer—compromised by KGB money—had been running his own side operation, trying to sell Bezmenov's location to the highest bidder. The KGB had been the highest bidder.</p>
+        <p>Pronab was in the basement with Bezmenov when the sound came: the distinct crack of the back fence being breached. Then voices, quiet and professional. The guard outside began shouting. Pronab heard the shot—at least, he heard the sound that registered as a shot in the frequencies his ear could still process. A dull pop, nothing like the way shots sounded in films.</p>
+        <p>"Move," Pronab said.</p>
+        <p>He'd brought a Webley .38 service pistol, though he hadn't mentioned it. The gun was old and reliable. He loaded it in the car before arriving at the safe house. He gave it to Bezmenov.</p>
+        <p>"Have you used one of these?"</p>
+        <p>"No."</p>
+        <p>"Then don't. Run when I tell you to run. That's all you need to do."</p>
+        <p>They moved up the basement stairs. The bungalow's main room was dark. Through the window, Pronab could see the courtyard was being invaded by at least three men in dark clothing. Professional. Controlled. KGB.</p>
+        <p>The front door exploded inward. The hinges came apart. A man moved through the doorway—tall, with the bearing of someone who'd trained in hand-to-hand combat. He saw Pronab and Bezmenov and raised his weapon.</p>
+        <p>Pronab fired. The shot was loud in the enclosed space. It was terrible and final. The man went down.</p>
+        <p>"Back door," Pronab said.</p>
+        <p>They moved through the kitchen. The back door was locked. Pronab used the Webley's butt to shatter the lock mechanism. Behind them, footsteps. More than one person. They were being hunted now.</p>
+        <p>Outside, Pronab's car was where he'd left it: a standard government-issue Hindustan Ambassador, tan-colored, anonymous. He threw Bezmenov into the passenger seat and gunned the engine.</p>
+        <p>A second KGB operative emerged from the side of the bungalow, weapon raised. Pronab accelerated toward him. The man fired, the bullet passing through the windshield with a sound like breaking glass, and then the car hit him. The impact threw him backward. Pronab didn't stop.</p>
+        <p>They drove through the outer city, through neighborhoods where the houses were still being built, where the infrastructure was incomplete. Pronab's hearing loss meant he couldn't hear the police sirens until they were very close. He drove by instinct and memory, and instinct and memory were working.</p>
+        <p>"The airport," Bezmenov said.</p>
+        <p>"The British are not extracting you from the airport."</p>
+        <p>"Then where?"</p>
+        <p>"Train station. Old Delhi. We put you on a train to Agra. From Agra, you can move to Bombay. From Bombay, a ship."</p>
+        <p>The KGB Peugeot 404 had found them. It was faster, heavier, built for pursuit. Pronab could see it in the mirror, gaining. They were heading toward the center of the city now, where the traffic would slow them down. Where the crowded streets would make a chase impossible.</p>
+        <p>They hit Chandni Chowk at speed. Pronab knew these streets from his childhood visits to Delhi. He knew the narrow lanes, the markets, the shortcuts. The Peugeot couldn't follow him through the Chandni Chowk market. It was too large, too heavy.</p>
+        <p>Pronab cut the wheel hard, tires screaming, and the Ambassador skidded into a narrow lane between two buildings. The wing mirror scraped concrete, sparking. Behind them, he heard the Peugeot brake hard, skid, try to follow. It was too wide. It smashed into the corner of a building.</p>
+        <p>Pronab didn't slow down. He drove by muscle memory and fear, and both were screaming the same imperative: forward.</p>
+        <p>The train station was eight blocks away. They could smell it—the coal smoke, the human density, the smell of a thousand journeys crammed into one place. Pronab parked the car in a lot where a dozen other Ambassadors were sitting, indistinguishable from his own.</p>
+        <p>"Two tickets," he said to Bezmenov. "To Agra. Ask for anything. I don't care what train, what class. Just get two tickets. I'll meet you at the platform."</p>
+        <p>Bezmenov moved toward the ticket counter. Pronab went to the bathroom and looked at himself in the mirror. He had blood on his shirt—not his own. His hands were steady. The gun was still in his holster. He wiped his face with water that ran brown from the tap.</p>
+        <p>When he turned around, a KGB operative was standing in the doorway. A man he recognized from the safe house—one of the ones who'd breached the door. This operative was holding a Tokarev TT-33, and the gun was pointed at Pronab's chest.</p>
+        <p>The operative's mouth was moving. He was saying something. Pronab's hearing loss meant he couldn't understand what. He watched the man's lips form syllables and understood, without hearing, that he was being warned about something.</p>
+        <p>Pronab didn't think. He moved his body sideways and grabbed the operative's wrist. The gun fired—the sound like a bomb in the enclosed space—and the bullet passed through the window behind Pronab, shattering it.</p>
+        <p>They fought in the bathroom of the train station, surrounded by the smell of urine and disinfectant. The operative was trained, but Pronab was desperate. Desperate won. He used his body weight, his hands, his knowledge of how to break bone in the most efficient way. He broke the operative's arm—heard the snap as much as felt it—and the man screamed.</p>
+        <p>Pronab left him on the bathroom floor and walked toward the platform.</p>
+        <p>Bezmenov was there, holding two tickets. "The train leaves in four minutes."</p>
+        <p>The Peugeot had followed them to the station. Pronab could see KGB operatives entering the main hall, looking around, searching for faces. They would find the train. It was inevitable.</p>
+        <p>"Run," Pronab said.</p>
+        <p>They ran through the terminal, toward the platform. Behind them, voices and the sound of pursuit. The train was already beginning to move, passengers hanging from the windows.</p>
+        <p>Pronab pushed Bezmenov toward the carriage door. Bezmenov scrambled onto the step, grabbing the metal frame. An operative emerged from the crowd—the woman with the elegant posture from the Soviet Embassy, the one who'd been standing at the end of the corridor with her hand invisible beneath her sari.</p>
+        <p>Pronab turned to face her. She was raising her weapon. He had no time to draw his own gun.</p>
+        <p>They collided like animals. The operative was fast and precise. She went for his eyes. Pronab deflected, but her fingers found his left ear—the damaged one, the vulnerable one—and something in his head exploded with pain.</p>
+        <p>His hearing vanished. Not metaphorically. The entire left side of his body went deaf. It was like the world had been split in half and he was only living in one part of it.</p>
+        <p>She was on him now, and without audio cues, without the ability to hear her breathing or the whisper of her clothing, he was operating in darkness. He used his other senses. He used rage. He used the chemical flatness of the medication in his bloodstream that had removed his capacity for mercy.</p>
+        <p>He pushed her against the train platform and struck her head against the concrete. Once. Twice. She went limp.</p>
+        <p>The train was accelerating now, already five meters from the platform. Pronab turned and ran alongside it. Behind him, the other operatives were firing. Bullets sparked off the metal carriage. The train was moving too fast. He was going to lose her.</p>
+        <p>He jumped.</p>
+        <p>His hands found the metal frame of the carriage door. His feet found the step. For a moment he hung there, suspended between the platform and the train, between the life he'd had and the life he was about to have.</p>
+        <p>Then Bezmenov reached down and pulled him inside.</p>
+        <p>The train accelerated into darkness. Through the window, Pronab watched the platform recede. The KGB operatives were small figures now, fading into the night.</p>
+        <p>Bezmenov was breathing hard. "You killed them."</p>
+        <p>"One of them. Maybe two. I don't know."</p>
+        <p>"The woman—"</p>
+        <p>"She was going to kill us both."</p>
+        <p>Bezmenov sat down on a bench in the carriage. Around them, other passengers—a family going to Agra, an old man traveling alone, a woman with chickens in a cage—were staring at them with the universal expression of people who'd witnessed something terrible and wanted to pretend they hadn't.</p>
+        <p>Pronab's left ear was ringing. It was a high-pitched sound, like a kettle coming to a boil. Blood was running down his neck, but it seemed to be stopping.</p>
+        <p>"What happens now?" Bezmenov asked.</p>
+        <p>"Now we ride this train to Agra. From there, you get on a bus, or another train, or you walk. The British are waiting in Bombay. They'll have a ship."</p>
+        <p>"And you?"</p>
+        <p>"I go back to Delhi. I report the shooting at the train station as a criminal incident. I investigate the dead body in the bungalow. I write a report. I wait to see what happens."</p>
+        <p>"They'll arrest you."</p>
+        <p>"Probably."</p>
+        <p>"Because of me."</p>
+        <p>"Because of the protocols," Pronab said. "Because I built a system that failed. Because I was too arrogant to account for the fact that the Soviets don't steal secrets—they seduce them out of people. I failed. And now I have to live with that failure."</p>
+        <p>The train rocked on the tracks. Outside, the Indian countryside unfolded in darkness—fields, villages, the distant lights of small towns. Pronab closed his eyes and waited for the medication to work, but it didn't. His hands remained steady, but his mind was open to all the damage it had been holding in abeyance.</p>
+        <p>Somewhere in that darkness, his friend Ravi was sleeping, unaware that his name was on an execution list. Somewhere in that darkness, forty-three other people were sleeping, also unaware. And somewhere else in that darkness, Robert Crowley was sitting in an office in Washington, approving the sabotage of an aircraft that was supposed to carry Homi Bhabha to Geneva.</p>
+        <p>The dominoes were already falling. Pronab had just pushed the first one.</p>
+      </div>
+    </section>
+
+    <!-- Part Four -->
+    <section id="b1p4" class="section-prose">
+      <div class="part-header">
+        <div class="part-rule-top"></div>
+        <div class="part-label">Part Four</div>
+        <div class="part-title">The Seam Opens</div>
+      </div>
+      <div class="prose">
+        <p>Pronab returned to Delhi by taxi at dawn. The driver didn't ask questions. Delhi taxi drivers never did. They were trained to forget their passengers the moment they left the vehicle.</p>
+        <p>He went home and showered. The blood came off slowly. His left ear was swollen, and when he touched it, pain detonated in his skull. He took two doxepam tablets. Then another. The dosage was becoming a problem, but the problem was beyond addressing now.</p>
+        <p>He dressed in fresh clothes and went to work.</p>
+        <p>The IB building was in organized chaos. Police were there, and military intelligence, and men in suits who didn't introduce themselves. Pronab walked past them as if he belonged there—because he did, and the confidence of belonging was enough to get him through the hallways without questions.</p>
+        <p>Mohan intercepted him on the fourth floor.</p>
+        <p>"There's been an incident," Mohan said. "A shooting at Old Delhi railway station. Three people dead. Police are investigating. The Soviets have made a formal complaint. They're suggesting that the shooting was an attempt on the life of a Soviet national."</p>
+        <p>"Was it?"</p>
+        <p>"We don't know. The railway station is chaos. There are a hundred witnesses and no one agrees on what happened."</p>
+        <p>"Who were the three dead?"</p>
+        <p>"One known KGB operative. Two unidentified. One of the unidentified is a woman. She's being held for identification."</p>
+        <p>Pronab's body remained still. Inside, everything was screaming.</p>
+        <p>"The Director wants to see you," Mohan said. "Conference room. Now."</p>
+        <p>The Director—Prakash—was waiting with two men in civilian clothes who had the bearing of military intelligence. They were reviewing files when Pronab entered.</p>
+        <p>"Chatterjee," Prakash said. "Where were you last night between 8 PM and midnight?"</p>
+        <p>"At home. Sleeping."</p>
+        <p>"Can anyone verify that?"</p>
+        <p>"No. I live alone."</p>
+        <p>Prakash gestured to one of the men in civilian clothes. The man opened a file.</p>
+        <p>"We have a report from the railway station that mentions an IB officer. The description matches you. Height, build, bearing. The witness said this officer was with a Soviet national. That the two of them were being pursued by what appeared to be Soviet operatives. That there was a shooting, and the officer and the Soviet national escaped on a departing train."</p>
+        <p>"The witness is mistaken," Pronab said.</p>
+        <p>"Are they?"</p>
+        <p>"I was at home."</p>
+        <p>"Then explain this." The man slid a photograph across the table. It was taken from a security camera in the railway station. It showed Pronab, clearly, pushing a man onto a moving train. The image was grainy, but the identification was certain.</p>
+        <p>Pronab sat down. His hands remained steady. The medication was doing its work.</p>
+        <p>"I was conducting surveillance," Pronab said. "On a Soviet national suspected of espionage activities. The individual made me during the surveillance. I pursued. The individual boarded a train. I attempted to follow."</p>
+        <p>"Why didn't you call for backup?"</p>
+        <p>"Because I didn't want to compromise the operation."</p>
+        <p>Prakash and the men in civilian clothes exchanged looks. It was the kind of exchange that happened when powerful people were about to make a decision that would destroy someone's life.</p>
+        <p>"We're placing you on administrative leave, pending a full investigation," Prakash said. "You are to remain available for questioning. You are to surrender your credentials and your service weapon. You are to speak to no one about this incident."</p>
+        <p>Pronab nodded.</p>
+        <p>"And Chatterjee," Prakash continued, "if it turns out you were helping the Soviet national escape—if it turns out you were working against the interests of this agency or this nation—you will be charged with treason. Do you understand?"</p>
+        <p>"Yes."</p>
+        <p>Pronab left the building with nothing. No credentials, no weapon, no authority. He was a ghost now, a man who existed in the negative space between the institution and the street.</p>
+        <p>He went to Ravi's house.</p>
+        <p>Ravi was a writer and a journalist, a man who'd lived in Calcutta before the partition and carried that city's violence in his body like a scar. When he opened the door and saw Pronab's face, he knew.</p>
+        <p>"I'm being followed," Pronab said. "You might be too."</p>
+        <p>"By who?"</p>
+        <p>"Soviet intelligence. The KGB. You're on a list. An execution list."</p>
+        <p>Ravi's face didn't change. He'd lived through enough violence in his life that the shape of more violence was merely a new configuration of the familiar.</p>
+        <p>"Come inside," Ravi said.</p>
+        <p>Pronab told him everything. The intercepts, the codebook compromises, Bezmenov, the folder, the execution lists with forty-three names on it. Ravi listened without interrupting.</p>
+        <p>When Pronab finished, Ravi was silent for a long time. Then he said, "What do we do?"</p>
+        <p>"You leave Delhi. Go to Bombay. I'll arrange contact with the British. You can get out through them."</p>
+        <p>"And you?"</p>
+        <p>"I wait to see if I'm arrested."</p>
+        <p>"The protocols," Ravi said. "The ones you designed."</p>
+        <p>"Failed. Yes. I designed them around the wrong threats."</p>
+        <p>Ravi walked to the window and looked out at the street. "In Calcutta, during the riots, I remember watching the police. They were supposed to protect us, but they were just as likely to attack us as the mobs were. I realized that the institution—the thing that was supposed to keep us safe—was part of the violence. The protection itself was a weapon."</p>
+        <p>"Yes," Pronab said.</p>
+        <p>"So what do we do?"</p>
+        <p>"We burn the bridge and walk across it," Pronab said. "We expose the Soviets and we expose the weakness in our own system. And then we see if there's anything on the other side worth saving."</p>
+        <p>There was a knock at the door. Ravi and Pronab exchanged looks. Pronab reached for the knife in his boot, but Ravi stopped him.</p>
+        <p>"It's the neighbor. I can hear her footsteps."</p>
+        <p>But it wasn't the neighbor. It was a woman in a sari, young, with an envelope in her hand. She said nothing. She simply handed the envelope to Ravi and left.</p>
+        <p>Inside the envelope were documents. Not the execution lists—those were with the British. These were something else: files, photographs, names of KGB officers and their Indian assets. Personal information. Addresses. A network diagram drawn in Bezmenov's careful handwriting.</p>
+        <p>At the bottom of the final page, Bezmenov had written: "This is the seam. The place where the two institutions—yours and mine—have come together. If you can open this seam, if you can expose what's inside, then maybe the lies will finally be too large to ignore."</p>
+        <p>Pronab held the documents and understood, with a clarity that was almost unbearable, that he had become a criminal. Not in the legal sense, though that was coming. But in the sense that he had moved outside the structures that defined him. He was now an actor in the darkness, operating without the light of institutional authority.</p>
+        <p>The medication was no longer sufficient. He would need to take more, or he would need to accept the tremor and the anxiety and the crushing weight of having seen the seam open.</p>
+        <p>"What happens now?" Ravi asked.</p>
+        <p>Pronab looked at his friend—this man he'd known since childhood, this man whose name was on the execution list, this man who'd just received documents that could either save him or destroy him.</p>
+        <p>"Now," Pronab said, "we move. Because the moment they realize Bezmenov has given us the network, they'll move to burn everyone on that list."</p>
+        <p>They left the house together. Outside, the streets of Delhi were innocent of any knowledge of what was happening. Traffic moved in its patterns. Vendors called out their wares. Children played in the dirt beside the road.</p>
+        <p>The seam had opened. And on the other side of the seam, shadows moved in the shapes of men who'd decided that killing was an acceptable solution to the problem of compromise.</p>
+      </div>
+    </section>
+
+    <div class="book-end-rule">
+      <span class="book-end-label">End of Book One: The Seam</span>
+    </div>
+
+  </section><!-- /book1 -->
+
+  <!-- ════════════════════════════════════════════════════════ -->
+  <!-- BOOK TWO                                                  -->
+  <!-- ════════════════════════════════════════════════════════ -->
+
+  <section id="book2">
+    <div class="book-header">
+      <div class="book-eyebrow">THE SHADOW APPARATUS</div>
+      <div class="book-title">Book Two: The Extraction</div>
+      <div class="book-rule"></div>
+    </div>
+
+    <!-- Part One -->
+    <section id="b2p1" class="section-prose book-first-part">
+      <div class="part-header">
+        <div class="part-label">Part One</div>
+        <div class="part-title">The Hunt Begins</div>
+      </div>
+      <div class="prose">
+        <p>They didn't discuss the plan. Plans required language, and language required trusting that the other person wasn't being monitored. Instead, Pronab and Ravi moved through Delhi using the routes that Pronab had learned during his years in the IB: the back lanes where surveillance cameras didn't exist, the markets where a single face could disappear into a thousand, the safe houses maintained by people who'd been compromised by favors and owed nothing to the official institutions.</p>
+        <p>Bezmenov was waiting in a house in the southern suburbs, a place that had been secured by Sarkar, the journalist. It was a servant's quarters attached to a larger property—the kind of place that was invisible because it was built for invisibility.</p>
+        <p>When Pronab arrived with Ravi, Bezmenov was pacing in the single room, his hands moving as if conducting music only he could hear. The man had deteriorated in the eighteen hours since the train station. His skin had taken on the color of someone who hadn't slept in days, and his eyes had the quality of glass—transparent and completely empty.</p>
+        <p>"You brought him," Bezmenov said to Pronab. "Good. He needs to understand."</p>
+        <p>"Understand what?" Ravi asked.</p>
+        <p>"That the execution won't be quick. The KGB doesn't kill people quickly. It kills them slowly, over months sometimes, making it look accidental. A car crash that wasn't an accident. A heart attack that someone gave you. An infection from a botched surgery. The KGB has perfected the art of making murder look like natural consequence."</p>
+        <p>Ravi's face remained still, but Pronab could see the tremor in his hands. Pronab had known Ravi since before the partition—they'd been children together in Calcutta, and they'd both survived the violence of 1947 by the accident of proximity to people with resources. The violence had shaped them both, but in different ways. Ravi had become a writer. Pronab had become a weapon.</p>
+        <p>"How long do we have?" Ravi asked.</p>
+        <p>"Before they move to execute the list?" Bezmenov sat down on the cot. "Days. Maybe a week. Shebarshin has been authorized to accelerate the timeline. It's because of Pronab. Because Pronab extracted me from the embassy, because I gave him the documents. The KGB is scared now. Scared organizations kill fast."</p>
+        <p>"Shebarshin?" Ravi looked at Pronab.</p>
+        <p>"KGB Resident. The man running the entire operation in India. The man who's authorized the execution of everyone on that list."</p>
+        <p>Pronab was checking the windows—looking for surveillance, for vehicles parked in positions that suggested observation. The street outside was quiet. Too quiet. The kind of quiet that meant people were waiting.</p>
+        <p>"We move in four hours," Pronab said. "The British will have a window between shift changes at their embassy. A liaison officer will meet us at a location I'll arrange. Ravi, you're going to Bombay. The British will put you on a ship out of there."</p>
+        <p>"And Bezmenov?"</p>
+        <p>"Bezmenov goes to the British first. He provides intelligence on the network. Names, addresses, case officers, assets. Everything. In exchange, they extract him."</p>
+        <p>"And you?" Ravi was watching Pronab's face.</p>
+        <p>"I do what I've always done. I manage the damage."</p>
+        <p>Pronab left them and went to a phone booth three blocks away. He called a number that Sarkar had given him—a number for a man named Davies, who was officially listed as a cultural attaché at the British High Commission but who actually ran their intelligence operations in India.</p>
+        <p>Davies answered on the second ring. His English was perfect, his accent pure Oxford.</p>
+        <p>"Chatterjee?"</p>
+        <p>"Yes."</p>
+        <p>"Sarkar said you'd be calling. What do you have?"</p>
+        <p>"A defector. Soviet. High-level intelligence on the KGB network in India. Complete network mapping. Names of every asset, every case officer, every cultivation operation."</p>
+        <p>There was a pause. Pronab could hear the calculation happening on the other end of the line.</p>
+        <p>"What do you want?" Davies asked.</p>
+        <p>"Extraction for the defector. Asylum, new identity, relocation. And protection for two Indian nationals on a KGB execution list."</p>
+        <p>"That's expensive."</p>
+        <p>"You're the British. You can afford it."</p>
+        <p>Another pause. "Where and when?"</p>
+        <p>Pronab told him.</p>
+        <p>When he hung up, his hands were trembling. The medication had worn off. He needed more doxepam, but he didn't have any. He'd left his apartment with only what was in his pockets: cash, the Webley .38, the knife, and the documents Bezmenov had given him.</p>
+        <p>He was running on empty now. On the chemical reserves of a body that had been held together by pharmaceuticals and institutional structure. Now that the institution had turned on him, now that the pharmaceuticals were depleted, all that remained was the raw nerve underneath.</p>
+        <p>He bought cigarettes at a kiosk and waited in the smoke for the tremor to pass. It didn't pass. It intensified.</p>
+        <p>By the time he returned to the safe house, the KGB was already moving.</p>
+      </div>
+    </section>
+
+    <!-- Part Two -->
+    <section id="b2p2" class="section-prose">
+      <div class="part-header">
+        <div class="part-rule-top"></div>
+        <div class="part-label">Part Two</div>
+        <div class="part-title">The Seam Opens</div>
+      </div>
+      <div class="prose">
+        <p>The safe house was breached from three angles simultaneously—a precision operation designed by professionals. Pronab heard the sound of the back fence being cut, heard the voice that wasn't quite audible over the hum of traffic. His left ear was useless now, the acoustic trauma from the train station having pushed the frequencies into silence.</p>
+        <p>He was alone in the front room when the back door exploded inward.</p>
+        <p>"Move," he shouted toward the bedroom where Ravi and Bezmenov were waiting.</p>
+        <p>Three KGB operatives entered through the back—two men and a woman. The woman was the one from the Soviet Embassy, the one he'd struck unconscious on the train platform. She had a bandage over her left eye, and her mouth was curved into something that might have been a smile.</p>
+        <p>Pronab drew the Webley .38. He fired without hesitation.</p>
+        <p>The first operative—a man with the build of a wrestler—went down with a shot to the shoulder. The woman was already moving, using the kitchen counter as cover. The third operative, older and more cautious, had taken position by the window.</p>
+        <p>Pronab backed toward the bedroom. The gun had four rounds remaining. Four rounds against three operatives, one of whom was trained in hand-to-hand and clearly wanted him dead personally.</p>
+        <p>"Run," he screamed at Ravi and Bezmenov.</p>
+        <p>The operative at the window fired. The shot came from a Tokarev, and it passed through the wall where Pronab's head had been a moment before. He was deaf on one side, which meant he didn't hear the shot coming from the direction he wasn't watching. His body knew to move anyway. Muscle memory and fear had their own intelligence.</p>
+        <p>The front door was blocked. The window was blocked. That left the roof.</p>
+        <p>Pronab ran into the bedroom, grabbed Ravi's arm, and pulled him toward the ceiling panel that Sarkar had shown him earlier. Bezmenov was already moving, already understanding that understanding had been replaced by action.</p>
+        <p>They scrambled onto the roof of the servant's quarters. The main house was three meters away—a jump across empty space. Behind them, the KGB operatives were entering the bedroom.</p>
+        <p>"Jump," Pronab said.</p>
+        <p>Ravi hesitated. That hesitation nearly killed him. The woman operative appeared in the window below, weapon raised. Pronab fired. The shot went wide—his hands were shaking too badly for accuracy. But it was enough to force the woman back.</p>
+        <p>Ravi jumped. Bezmenov jumped. Pronab was reaching the edge when the operative with the shoulder wound made it to the roof. They collided in the space between jumping and not jumping, and both of them tumbled through the air.</p>
+        <p>Pronab landed on the roof of the main house. The operative landed beside him, gasping with pain from the shoulder wound. They fought in silence—no time for words, no time for anything but the terrible choreography of bodies trying to destroy each other.</p>
+        <p>The operative was wounded, which meant he was desperate. Desperate fighters are faster and meaner. He got a hand around Pronab's throat and started to squeeze. Pronab's hearing loss meant he couldn't hear his own blood pressure rising, couldn't hear the whistling sound of his own breath being cut off. He could only see the operative's face above him, cold and professional, and the certainty that this was how he was going to die.</p>
+        <p>He drove his fingers into the operative's eye socket. Not aiming to kill—aiming to make the operative let go. The operative screamed (a sound Pronab couldn't hear but could feel in the vibration of the man's body) and released his grip. Pronab pushed him away, rolled, and came up with the knife in his hand.</p>
+        <p>The operative was bleeding from the eye. He was also reaching for a backup weapon. Pronab moved first. He used the knife to sever the tendons in the operative's wrist—a brutal, specific move that he'd learned during his training and had hoped never to use.</p>
+        <p>The operative dropped his weapon and fell to his knees, cradling his ruined wrist.</p>
+        <p>Pronab didn't stop to watch. He ran across the roof, jumped the distance to the neighboring building, and disappeared into the warren of Old Delhi.</p>
+      </div>
+    </section>
+
+    <!-- Part Three -->
+    <section id="b2p3" class="section-prose">
+      <div class="part-header">
+        <div class="part-rule-top"></div>
+        <div class="part-label">Part Three</div>
+        <div class="part-title">The Market Chase</div>
+      </div>
+      <div class="prose">
+        <p>Dawn was breaking. The streets of Old Delhi were beginning to wake—vendors setting up their stalls, delivery carts being unloaded, early workers heading toward factories and shops. Pronab moved through the crowd with Ravi and Bezmenov, using the human density as cover.</p>
+        <p>They could hear the sirens now. Multiple vehicles. The KGB had called in local police, probably using leverage or money or both. The hunt was becoming visible.</p>
+        <p>Chandni Chowk was a river of chaos. That was good. Chaos was where a fugitive could hide. Pronab led them into the narrowest lane, where the buildings leaned toward each other across the street, where motorcycles could barely fit and cars couldn't fit at all.</p>
+        <p>Behind them, the sound of pursuit. Two KGB operatives on foot, moving with trained precision. They were faster than Pronab, younger, but they didn't know these streets the way Pronab did. They didn't have the childhood memory of running through these lanes during the late 1930s, before the partition, when Calcutta and Delhi were different cities existing in the same space.</p>
+        <p>Pronab cut left into a mosque courtyard. The morning prayers had just finished. A group of worshippers were emerging from the mosque, moving in the opposite direction. Pronab used them as cover, moving his body into their flow, becoming invisible through conformity.</p>
+        <p>Ravi was breathing hard. Bezmenov was pale, barely conscious, operating on the momentum of fear. Behind them, one of the operatives had gotten caught in the crowd. The other was cutting across the courtyard, trying to intercept.</p>
+        <p>Pronab pulled Ravi and Bezmenov toward a small shop—a bakery, barely wider than a door. Inside, an old man was pulling flatbread from a clay oven.</p>
+        <p>"Storage room?" Pronab asked in Hindi.</p>
+        <p>The old man understood immediately. This was Delhi. Everyone understood the language of fugitives. He gestured toward the back.</p>
+        <p>They crouched in a storage room that smelled of flour and heat. Outside, footsteps. The operative was searching methodically, checking each shop. They could hear the bell above the bakery door chime as he entered.</p>
+        <p>Pronab had no gun. The operative had a weapon. The mathematics of the situation were straightforward.</p>
+        <p>He left Ravi and Bezmenov in the storage room and moved back into the shop. The operative was near the oven, talking quietly into a radio frequency that Pronab couldn't hear. The operative's back was to Pronab.</p>
+        <p>Pronab moved.</p>
+        <p>He used the knife again—not the eye socket this time, but the back of the neck, the place where the spine met the skull. It was a surgical strike, the kind of killing that was clean and professional. The operative went down without making a sound.</p>
+        <p>Pronab took his weapon—a Tokarev, fully loaded—and stepped over the body.</p>
+        <p>"Come," he said to Ravi and Bezmenov.</p>
+        <p>They left through the back of the bakery, emerging into a lane that led toward New Delhi. Behind them, the old man was standing in the doorway of his shop, looking at the dead operative on his floor with the expression of someone who'd seen enough violence in his lifetime and accepted that more was coming.</p>
+      </div>
+    </section>
+
+    <!-- Part Four -->
+    <section id="b2p4" class="section-prose">
+      <div class="part-header">
+        <div class="part-rule-top"></div>
+        <div class="part-label">Part Four</div>
+        <div class="part-title">The Window</div>
+      </div>
+      <div class="prose">
+        <p>They reached the British High Commission at 11:47 AM. The shift change would happen at noon. That was when Davies's people would be moving in and out of the building, when the surveillance would be concentrated on the gate, when a single additional vehicle could slip through in the chaos of routine.</p>
+        <p>A black Morris Oxford was waiting. The driver was a woman who didn't introduce herself. She gestured for them to get in.</p>
+        <p>The car moved through the gate at 12:03 PM. No one stopped them. Security at a diplomatic building was about theater and control, not about actual prevention. If they wanted you to get through, you got through.</p>
+        <p>Davies was waiting in a safe house in Lutyens Delhi—a bungalow disguised as a government residence, neutral and unremarkable. He was a thin man in his fifties with the bearing of someone who'd spent his entire life making decisions about other people's lives.</p>
+        <p>"Bezmenov," Davies said, not as a question.</p>
+        <p>Bezmenov nodded.</p>
+        <p>"Show me what you have."</p>
+        <p>Pronab handed over the documents. Davies read through them methodically, his expression not changing. When he finished, he set them aside and looked at Pronab.</p>
+        <p>"This is authentic," Davies said.</p>
+        <p>"Yes."</p>
+        <p>"The execution list is accurate?"</p>
+        <p>"Yes."</p>
+        <p>Davies stood and walked to the window. Outside, Delhi traffic moved in its organized chaos. From here, the city looked almost peaceful.</p>
+        <p>"We can take the defector," Davies said. "We can extract him within seventy-two hours. Ship out of Bombay, new identity, relocation to London. Full asylum."</p>
+        <p>"And Ravi?" Pronab asked.</p>
+        <p>"We can protect him. We can give him a new identity, relocate him, provide intelligence support if the KGB tries to move against him. But it costs us leverage with the Indian government."</p>
+        <p>"Meaning?"</p>
+        <p>"Meaning the Indian government will eventually learn that we extracted a Soviet defector from Indian territory. The Indian government will eventually learn that we helped Indian nationals evade the KGB. The Indian government will be very angry about this. The Indian government might decide that the cost of our assistance is our ability to operate in India."</p>
+        <p>Pronab understood. The mathematics of intelligence work were about costs and benefits. Every action had a reaction. Davies was explaining the reaction.</p>
+        <p>"Do it anyway," Pronab said.</p>
+        <p>Davies turned from the window. His eyes were cold and analytical.</p>
+        <p>"There's a condition," Davies said. "You have to tell us everything you know about the network. Not just what Bezmenov has given us. Everything. Every suspicion, every anomaly, every moment when you realized the system was compromised. We need the complete picture."</p>
+        <p>"That would be treason."</p>
+        <p>"No. That would be saving your country from an enemy that's already inside it. Your own government has already accused you of treason. You might as well do the work and actually earn the accusation."</p>
+        <p>Pronab looked at Ravi. Ravi looked at him. They'd known each other long enough that words weren't necessary. Ravi nodded.</p>
+        <p>"All right," Pronab said. "But there's something else."</p>
+        <p>"What?"</p>
+        <p>"Homi Bhabha. The physicist. His flight to Europe is scheduled for tomorrow. Air India Flight 101."</p>
+        <p>Davies's expression changed. It was subtle—a tightening around the eyes—but it was there.</p>
+        <p>"How do you know about Bhabha?" Davies asked.</p>
+        <p>"I don't know anything about him specifically. But I know the CIA is moving against him. I know they've decided that an independent Indian nuclear program is a threat to their interests. I know they've authorized his elimination."</p>
+        <p>"Where is this coming from?"</p>
+        <p>"Instinct. Pattern recognition. The same thing that made me realize the KGB had turned our protocols into a weapon. The same thing that made me realize that Bezmenov wasn't lying about the execution list."</p>
+        <p>Davies returned to his chair and sat carefully.</p>
+        <p>"Bhabha is protected," Davies said. "By his own government. By his own security apparatus."</p>
+        <p>"Which is compromised. Partly by the KGB, partly by the CIA, partly by the incompetence of men like me. He's protected by people who don't understand the threat because the threat is coming from too many directions at once."</p>
+        <p>"What do you want me to do?"</p>
+        <p>"Stop the assassination."</p>
+        <p>Davies smiled. It was not a kind expression.</p>
+        <p>"I can't stop the CIA. I can barely manage my own agency, and they're supposed to be allies. I can protect Ravi. I can extract Bezmenov. I can do those things because they serve British interests. But stopping an assassination? That's warfare."</p>
+        <p>"Then let me do it," Pronab said. "Let me have access to intelligence on the operation. Let me have resources. Let me stop it myself."</p>
+        <p>"You're a fugitive. You have no agency. You have no authority. You're a man running for his life."</p>
+        <p>"Yes. Which means the CIA won't expect me to move against them. Which means I'm invisible."</p>
+        <p>Davies stood and walked to the window again. He stood there for a long time, watching the city, watching the traffic, watching the invisible machinery that moved people toward their fates.</p>
+        <p>"All right," Davies said finally. "But understand this: if you fail, I deny knowing you. If you fail, Ravi dies, Bezmenov dies, and you die. And I forget all three of you ever existed."</p>
+        <p>"Understood."</p>
+        <p>"Bhabha's flight departs Palam at 14:00 tomorrow. Air India Flight 101 to Geneva. CIA has operatives in the airport. They're planning to sabotage the aircraft during pre-takeoff checks."</p>
+        <p>"How many operatives?"</p>
+        <p>"At least three. Possibly four. One is posing as a maintenance worker. One is posing as a security officer. One is handling comms. Possibly one on the outside managing logistics."</p>
+        <p>"Names?"</p>
+        <p>"We don't have names. But we have a description of the operations chief: American, late forties, former military. Scar on his left cheek. His codename in communications is Crow."</p>
+        <p>Pronab felt something shift in his understanding. Crow. Robert Crowley.</p>
+        <p>"He's in-country," Pronab said.</p>
+        <p>"Yes. He arrived three days ago. He's coordinating from the Oberoi."</p>
+        <p>"And Bhabha doesn't know he's a target?"</p>
+        <p>"Bhabha knows there's been intelligence suggesting a threat, but he's a scientist. He thinks the threat is from the communists. The KGB. He doesn't believe the CIA would target him."</p>
+        <p>"Why not?"</p>
+        <p>"Because America is supposed to be civilized. America is supposed to be a democracy. America doesn't kill scientists."</p>
+        <p>Pronab heard the bitterness in Davies's voice. The bitterness of a man who'd seen enough to know that civilization was a story people told themselves.</p>
+        <p>"I need a vehicle. I need access to the airport. I need resources."</p>
+        <p>"You have a vehicle. You have airport access through forged credentials. You have what's in this safe house—weapons, money, communication equipment. You have seventy-two hours. In seventy-two hours, Bezmenov departs Bombay. In seventy-two hours, Ravi disappears into the network. In seventy-two hours, you're on your own."</p>
+      </div>
+    </section>
+
+    <!-- Part Five -->
+    <section id="b2p5" class="section-prose">
+      <div class="part-header">
+        <div class="part-rule-top"></div>
+        <div class="part-label">Part Five</div>
+        <div class="part-title">The Reconnaissance</div>
+      </div>
+      <div class="prose">
+        <p>Pronab spent the rest of the day in the safe house, reading through the intelligence on the CIA operation. Davies had provided detailed files: photographs of operatives, communications schedules, the routing of supply materials into the airport, the shift changes of security personnel.</p>
+        <p>It was clear that this was a high-priority operation. The CIA had committed resources and attention. They wanted Bhabha eliminated before his flight landed in Geneva, before he could meet with Swiss scientists and potentially accelerate India's nuclear timeline.</p>
+        <p>Pronab studied the airport layout. Palam was a relatively new facility, built with modern security in mind but staffed with personnel who were paid poorly and trained inadequately. The vulnerable point was the pre-takeoff inspection period—when the aircraft was being fueled, when the maintenance crew had access, when security was concentrated on the passengers rather than the machinery.</p>
+        <p>That's where the CIA would strike. A charge placed in the fuel system. An electrical detonation set to trigger during takeoff acceleration. The aircraft would climb for a few minutes and then fail. Catastrophic structural failure. Forty people dead on an aircraft intended for only thirty.</p>
+        <p>Forty people. That was the calculation the CIA had made. Forty people was an acceptable cost for removing Bhabha.</p>
+        <p>Pronab had killed two people with his hands. He'd killed two or three more at a distance. But those were self-defense. This was different. This was the state killing citizens in service of geopolitical calculation.</p>
+        <p>That night, he reviewed the execution list again. Forty-three names. And somewhere in Delhi, KGB operatives were moving to execute those names. Somewhere else in Delhi, CIA operatives were moving to execute Bhabha.</p>
+        <p>And he was one man with a knife and a stolen Tokarev and the chemical remains of a system that had collapsed.</p>
+        <p>By dawn, he had a plan. It was a plan that required him to move through multiple agencies simultaneously, impersonating credentials he didn't have, accessing areas he had no authorization to access, disrupting an operation run by the most powerful intelligence service in the world.</p>
+        <p>It was also the only plan that had a possibility of succeeding.</p>
+      </div>
+    </section>
+
+    <!-- Part Six -->
+    <section id="b2p6" class="section-prose">
+      <div class="part-header">
+        <div class="part-rule-top"></div>
+        <div class="part-label">Part Six</div>
+        <div class="part-title">The Airport</div>
+      </div>
+      <div class="prose">
+        <p>Pronab arrived at Palam Airport at 09:00 AM with forged credentials that identified him as an IB security official. The credentials were excellent—Davies's people had access to the necessary blanks and seals. He wore the uniform of an IB officer, which gave him authority and invisibility in equal measure.</p>
+        <p>The airport was calm. Flights were departing regularly. Security personnel were moving through their routine checks. And somewhere in the maintenance sections and security offices, CIA operatives were preparing their operation.</p>
+        <p>Pronab's first target was the fuel truck. Air India Flight 101 was scheduled to be fueled at 12:30 PM, thirty minutes before passenger boarding. The fueling process would take forty minutes. During that time, the maintenance section would be relatively empty—most of the personnel would be elsewhere, managing other aircraft.</p>
+        <p>He found the fuel truck in a secure maintenance area. The driver was a man in his sixties, with the bearing of someone who'd been doing the same job for thirty years. Pronab approached him with the forged credentials.</p>
+        <p>"Security check," Pronab said. "Routine. Recent intelligence suggests possible sabotage attempts on key departures."</p>
+        <p>The driver's eyes widened. This was not something that happened in his experience.</p>
+        <p>"Show me the truck," Pronab said. "I need to verify the seal integrity."</p>
+        <p>The driver opened the truck. Pronab examined the fuel compartment—a large stainless-steel tank with multiple valves and access points. This was where the charge would be placed, if his understanding was correct. Not in the fuel itself, but in the valve system. A small explosive device that would detonate when the aircraft began its takeoff acceleration.</p>
+        <p>"Have you noticed anything unusual?" Pronab asked.</p>
+        <p>"No. Nothing. The truck was serviced yesterday. Everything is normal."</p>
+        <p>"Has anyone else accessed the truck? Anyone you didn't recognize?"</p>
+        <p>The driver was quiet for a moment. Then he said, "There was a maintenance worker yesterday. He said he needed to check the fuel gauges. I didn't recognize him, but he had credentials."</p>
+        <p>"What kind of credentials?"</p>
+        <p>"Airport security. He was with another man in civilian clothes. They said they were doing routine inspections."</p>
+        <p>That was the window. The CIA had used the routine inspection as cover to place the charge.</p>
+        <p>Pronab checked the fuel tank methodically, using the forged credentials to move through the airport maintenance sections. He used the appearance of authority to ask questions. And in the asking of questions, he built a map of the operation.</p>
+        <p>The charge was in the valve assembly. It was small, professional, designed to be triggered by the electrical activation of the fueling system. When Flight 101 was fueled, the charge would activate. It would then detonate when the aircraft reached cruising altitude and the pressure differential triggered the detonation sequence.</p>
+        <p>Pronab had perhaps four hours to remove the charge and make it impossible for the CIA to move forward with the operation.</p>
+        <p>He couldn't do it himself. If he touched the charge, he'd be identified. If he removed it, the CIA would know their operation had been compromised.</p>
+        <p>Instead, he did something subtler.</p>
+        <p>He caused a fuel leak.</p>
+        <p>Using a valve he found in the maintenance shed, he slightly loosened one of the fuel tank connections. Not enough to be immediately obvious. Just enough to cause a slow, persistent leak that would become apparent during the pre-fueling inspection at 12:30 PM.</p>
+        <p>When the fuel truck was brought to Aircraft 101, the maintenance crew would notice the leak. They would report it. The fueling would be delayed. The aircraft would have to be moved to a different fuel station. And when it was moved, when the routine of the operation was disrupted, the CIA would lose their window.</p>
+        <p>He was banking on the CIA not having the flexibility to adapt their operation to a new schedule in a new location. Assassinations required precision. Disrupted timing would force them to postpone or cancel.</p>
+        <p>Now he had to make sure they understood the operation was disrupted.</p>
+      </div>
+    </section>
+
+    <!-- Part Seven -->
+    <section id="b2p7" class="section-prose">
+      <div class="part-header">
+        <div class="part-rule-top"></div>
+        <div class="part-label">Part Seven</div>
+        <div class="part-title">The Crow and the Engineer</div>
+      </div>
+      <div class="prose">
+        <p>Pronab found Robert Crowley at the Oberoi Hotel. He didn't approach him directly. Instead, he sat in the lobby with a newspaper, watching the man drink whiskey at a table near the window.</p>
+        <p>Crowley was exactly as Pronab had imagined: a man in his late forties with a scar on his left cheek, bearing the expression of someone who'd made peace with the moral cost of his work. He was reading a newspaper—the same newspaper Pronab was pretending to read—and occasionally checking his watch.</p>
+        <p>At 11:45 AM, Crowley stood and left the hotel. Pronab followed him at a distance.</p>
+        <p>Crowley went to the airport. He used credentials that identified him as an aviation safety inspector. He moved through the terminal with the ease of someone who understood institutional procedures. He had the bearing of someone for whom the normal rules didn't apply.</p>
+        <p>Pronab watched from a distance as Crowley moved toward the maintenance section. He was meeting with someone—a man in airport security uniform, a man whose face Pronab recognized from the intelligence files as a CIA asset.</p>
+        <p>They spoke for exactly three minutes. Then Crowley returned to his vehicle.</p>
+        <p>Pronab gave it ten minutes. Then he approached the CIA asset in the security uniform.</p>
+        <p>"Crowley wants to see you," Pronab said.</p>
+        <p>The asset looked confused. "Who are you?"</p>
+        <p>"Backup. There's a problem with the operation. Fuel truck has an issue. Crowley wants to accelerate the timeline. He wants you to place the charge on the aircraft itself rather than waiting for fueling."</p>
+        <p>The asset's face went pale. "That's not the plan."</p>
+        <p>"Plans change," Pronab said. "Crowley is waiting at the hotel. He says if you don't contact him in the next ten minutes, the operation is cancelled."</p>
+        <p>The asset hesitated. In that hesitation, Pronab understood that the operation had a structure, a protocol, a hierarchy. Changing the plan required authorization from levels above Crowley. But Crowley was the operations chief. If Crowley wanted to change the plan, then the plan changed.</p>
+        <p>The asset pulled out a radio and began to speak into it. Pronab couldn't hear what was being said—his left ear was still useless. But he could see the asset's face changing as he listened to the response.</p>
+        <p>By 12:30 PM, the operation was in chaos.</p>
+        <p>The fuel truck developed a leak. The aircraft had to be moved to a maintenance bay. Security personnel began asking questions. A backup fueling truck was brought in, but it also had documentation issues. Nothing was catastrophically wrong, but everything was slightly wrong. Everything was slightly disrupted.</p>
+        <p>Crowley would be forced to make a choice: continue with the operation on a new timeline that his people didn't have authorization for, or postpone and regroup.</p>
+        <p>Pronab watched from a distance as the CIA asset was pulled out of his assignment and questioned by his superiors. The operation was fragmenting.</p>
+        <p>At 13:47, Homi Bhabha arrived at the airport. He was a thin man in his fifties, with the bearing of someone who existed in the world of abstractions. He didn't look like a target. He looked like a scientist.</p>
+        <p>At 13:52, Bhabha checked his luggage and proceeded to the security checkpoint.</p>
+        <p>At 14:00, Air India Flight 101 pushed back from the gate.</p>
+        <p>At 14:15, the aircraft climbed to cruising altitude. Pronab watched from the airport observation deck as it disappeared into the haze above Delhi.</p>
+        <p>The charge that had been designed to detonate at altitude failed to detonate. The CIA operation had been disrupted. Robert Crowley would be furious. The CIA would conduct an internal investigation. But Bhabha was alive.</p>
+        <p>Pronab turned away from the observation window and walked back into the terminal. He had accomplished one objective: he'd prevented the assassination of Homi Bhabha.</p>
+        <p>But he had also created an enemy of the most powerful intelligence service in the world.</p>
+      </div>
+    </section>
+
+    <!-- Part Eight -->
+    <section id="b2p8" class="section-prose">
+      <div class="part-header">
+        <div class="part-rule-top"></div>
+        <div class="part-label">Part Eight</div>
+        <div class="part-title">The Reckoning</div>
+      </div>
+      <div class="prose">
+        <p>Pronab returned to the safe house at 17:00. Davies was waiting for him with a drink in his hand—gin and tonic, the color of patience.</p>
+        <p>"You disrupted the CIA operation," Davies said. It wasn't a question.</p>
+        <p>"Yes."</p>
+        <p>"How?"</p>
+        <p>Pronab told him. About the fuel leak. About the displaced asset. About the chaos that disrupted the precision of the operation.</p>
+        <p>Davies listened without interrupting. When Pronab finished, Davies stood and walked to the window.</p>
+        <p>"Crowley is going to be furious," Davies said.</p>
+        <p>"Yes."</p>
+        <p>"Crowley is going to want to know who sabotaged his operation."</p>
+        <p>"Yes."</p>
+        <p>"Crowley is going to kill you if he finds you."</p>
+        <p>"Yes."</p>
+        <p>Davies turned back from the window. He was holding the drink in both hands, not as if he was going to drink it, but as if it was a weight he needed to hold.</p>
+        <p>"The KGB has accelerated their timeline," Davies said. "The execution list is being executed. Three people dead already. Journalists, intellectuals. Within forty-eight hours, all forty-three names will be liquidated or disappeared."</p>
+        <p>Pronab felt something collapse in his chest. He'd been focused on preventing Bhabha's assassination. He'd forgotten about the other list. The list with Ravi's name on it.</p>
+        <p>"Where is Ravi?" Pronab asked.</p>
+        <p>"Safe house in Bombay. He's being prepared for extraction."</p>
+        <p>"How much time?"</p>
+        <p>"The ship leaves in thirty-six hours."</p>
+        <p>"And the KGB?"</p>
+        <p>"The KGB doesn't know about the safe house yet. But they're looking. They're looking very hard."</p>
+        <p>Pronab understood what was being left unsaid. In thirty-six hours, Ravi could be on a ship to London, safe, disappearing into a new identity. But in thirty-six hours, many other people would be dead. Ravi could live while forty-two other people were executed because Pronab had focused his attention on preventing one death while the other machine kept grinding.</p>
+        <p>"I need to go to Bombay," Pronab said.</p>
+        <p>"No. Your presence puts Ravi at greater risk. The KGB is looking for you. If you go to Bombay, you lead them directly to him."</p>
+        <p>"Then what do I do?"</p>
+        <p>"You disappear. You let the operation continue. You let us do our work."</p>
+        <p>Pronab looked at Davies. The man was calm, efficient, completely without emotion. He was asking Pronab to sacrifice his oldest friend to the machinery of espionage.</p>
+        <p>"No," Pronab said.</p>
+        <p>He left the safe house.</p>
+      </div>
+    </section>
+
+    <!-- Part Nine -->
+    <section id="b2p9" class="section-prose">
+      <div class="part-header">
+        <div class="part-rule-top"></div>
+        <div class="part-label">Part Nine</div>
+        <div class="part-title">The Reckoning Continues</div>
+      </div>
+      <div class="prose">
+        <p>The KGB was moving through Delhi in teams of two and three, eliminating the names on their execution list. Pronab heard about each death through the news, through radio broadcasts, through whispered conversations in markets and tea shops.</p>
+        <p>Rajesh Gupta—a poet who'd been seduced by communist ideology. Found dead in his apartment. Ruled a suicide, though the angle of the knife wounds suggested otherwise.</p>
+        <p>Meena Chatterjee—a journalist (no relation to Pronab, but he felt the coincidence of the name like a knife wound)—disappeared from a railway station. Her body was found two days later in the Yamuna River. Officially: a drowning.</p>
+        <p>Vikram Singh—a professor at Delhi University who'd taught Marxist political theory. Hit by a car. Hit and run. The driver was never found.</p>
+        <p>The names were disappearing. The execution list was being executed.</p>
+        <p>And Pronab was moving through Delhi like a ghost, using safe houses and back channels, trying to reach Bombay without being caught by the KGB or arrested by the IB.</p>
+        <p>By the time he got to Bombay, he had perhaps six hours before Ravi's ship departed.</p>
+        <p>The safe house was in Colaba, in a narrow building that had been constructed for servants of the British during the colonial era. It was still serving that purpose—sheltering people who needed to disappear.</p>
+        <p>Ravi was waiting at the window when Pronab arrived. His face was gaunt. He'd been living on fear and anticipation, neither of which provided adequate nutrition.</p>
+        <p>"You shouldn't have come," Ravi said.</p>
+        <p>"I know."</p>
+        <p>"The KGB is looking for you."</p>
+        <p>"Yes."</p>
+        <p>"You've led them directly here."</p>
+        <p>"Possibly."</p>
+        <p>Ravi turned away from the window. "The ship leaves in four hours. I'm supposed to be on it. Davies has arranged everything. A new identity. A job in London. A life that isn't this."</p>
+        <p>"Then go."</p>
+        <p>"And what about you?"</p>
+        <p>Pronab sat on a chair that faced the door. He was tired. He couldn't remember the last time he'd slept. The medication was completely depleted from his system. His hands were shaking again, and the tremor had returned to his eye.</p>
+        <p>"What about you?" Ravi asked again.</p>
+        <p>"I'm going to wait here until you're gone. If the KGB arrives before your ship departs, I'll deal with them."</p>
+        <p>"And if you don't deal with them?"</p>
+        <p>"Then they'll follow you to the ship. They'll follow you to London. They'll follow you for the rest of your life. So I'll deal with them."</p>
+        <p>Ravi sat down across from Pronab. They sat in silence for a long time, in the way that old friends can sit when words have become insufficient.</p>
+        <p>"In Calcutta," Ravi said, "during the riots, I watched you. You were so young, and you were so angry. You wanted to kill everyone. You wanted to avenge every death with another death."</p>
+        <p>"I remember."</p>
+        <p>"I thought you would die doing that. I thought the violence would consume you."</p>
+        <p>"It has," Pronab said. "But slowly. It took time."</p>
+        <p>"Do you regret any of it?"</p>
+        <p>Pronab thought about the operative in the bakery. He thought about the operative on the roof. He thought about all the deaths he'd caused and all the deaths he'd failed to prevent.</p>
+        <p>"I regret that I didn't understand sooner that systems are more dangerous than people. A single man can only kill a limited number of people. But a system—a system can kill thousands. The KGB is a system. The CIA is a system. The IB is a system. I spent my life trying to build a perfect system. And the system I built was the trap I fell into."</p>
+        <p>"What would you do differently?" Ravi asked.</p>
+        <p>"I don't know. I don't know if there's a way to fight a system from inside. Maybe you have to burn it from outside. Maybe you have to destroy it completely and build something new."</p>
+        <p>At 22:00, they went to the dock.</p>
+        <p>The ship was a merchant vessel, flying a Panamanian flag, carrying cargo and a small number of passengers. Ravi had a ticket. He had a new name. He had a forged passport that would survive superficial inspection.</p>
+        <p>Pronab watched him board. Ravi didn't look back. To look back would be to acknowledge that this goodbye was final, that the person he'd been in Delhi was dying, that a new person was being born in London.</p>
+        <p>The ship pulled away from the dock at 23:17.</p>
+        <p>Pronab remained at the dock until the ship disappeared into the darkness. Then he turned and walked back into the city.</p>
+      </div>
+    </section>
+
+    <!-- Part Ten -->
+    <section id="b2p10" class="section-prose">
+      <div class="part-header">
+        <div class="part-rule-top"></div>
+        <div class="part-label">Part Ten</div>
+        <div class="part-title">The Delivery</div>
+      </div>
+      <div class="prose">
+        <p>Pronab had three things in his possession: a knife, a stolen Tokarev, and the documents that Bezmenov had given him—now water-stained and worn but still readable.</p>
+        <p>He also had Davies's location. Davies had given it to him as insurance, as a way of ensuring that Pronab would survive the next seventy-two hours: the location of a British intelligence safe house in a wealthy neighborhood in Bombay.</p>
+        <p>Pronab went there in the early hours of the morning.</p>
+        <p>Davies was waiting. It was clear he'd known Pronab would come. Clear he'd been waiting for this moment since the beginning.</p>
+        <p>"The ship has departed," Davies said.</p>
+        <p>"Yes."</p>
+        <p>"Your friend is safe."</p>
+        <p>"For now."</p>
+        <p>Davies gestured for Pronab to sit. There was tea on a low table—Indian tea, properly prepared, still warm. Pronab drank it. It was the first thing he'd consumed in eighteen hours that wasn't coffee or medication.</p>
+        <p>"Bezmenov departed six hours ago," Davies said. "He's already on a British ship in the Arabian Sea. In three weeks, he'll be in London. In a month, he'll begin debriefing on the complete KGB network."</p>
+        <p>"Which will destroy the network," Pronab said.</p>
+        <p>"Which will reshape it. The KGB will move their assets, rotate their case officers, burn some cells to protect others. It's an endless game. But yes, for the next year or two, India will be safer from direct Soviet penetration."</p>
+        <p>"And Crowley?"</p>
+        <p>"Crowley has returned to Washington. He's explaining to his superiors why Homi Bhabha is still alive. He's explaining why his operation was disrupted. He's explaining why an IB officer managed to interfere with a CIA operation on Indian soil. Crowley is not in a good position."</p>
+        <p>Pronab finished his tea. Davies had known he would come here, known he would drink the tea, known that he would eventually ask the question that needed to be asked.</p>
+        <p>"What happens to me?" Pronab asked.</p>
+        <p>"That depends on you. You have three options. First, you can remain in India. Your agency will arrest you for treason. You'll stand trial. The trial will be closed, for security reasons. You'll spend ten or fifteen years in a government prison, then you'll be released or you'll die there. Either way, you'll be forgotten."</p>
+        <p>"And the second option?"</p>
+        <p>"You can defect. Come to the British. We can provide you a new identity, relocation to London, protection. You'll work with us, debriefing on the IB structure, on the KGB penetrations, on everything you know. In five years, you'll be free to move as you wish. In ten years, you'll have a pension and a quiet life."</p>
+        <p>"And the third option?"</p>
+        <p>"You can disappear completely. You can take what you need from this house—money, documents, weapons—and vanish into the world. No agency, no protection, no structure. Just survival."</p>
+        <p>Pronab understood the options. The first was death on an installment plan. The second was becoming a tool of the British intelligence apparatus. The third was freedom that came with complete isolation.</p>
+        <p>"I need to ask you something," Pronab said. "The CIA operation against Bhabha. How did you know about it?"</p>
+        <p>Davies smiled slightly. "We have assets inside the CIA. American intelligence is not monolithic. There are men and women inside the CIA who report to us. They told us about Crowley's operation. They told us his timeline. They told us everything."</p>
+        <p>"And you didn't stop it?"</p>
+        <p>"How? We couldn't reveal our assets. We couldn't move openly without compromising our position in Washington. We could have warned Bhabha, but that would have alerted the CIA to the fact that we knew. So we waited. We hoped the operation would fail on its own, or we waited for someone like you to disrupt it."</p>
+        <p>"You gambled with Bhabha's life."</p>
+        <p>"Yes. We gambled that the operation would fail. And it did. Because you were there. Because you understood the machinery of disruption."</p>
+        <p>Pronab stood. He walked to the window and looked out at Bombay. The city was beginning to wake. Ships moved in the harbor. Cargo was being loaded and unloaded. The machinery of commerce continued, indifferent to the intelligence operations that moved through its spaces.</p>
+        <p>"I want to disappear," Pronab said.</p>
+        <p>"It's the wise choice. Take the money. Take the documents. The forged passport is in the name Debajan Bhat, a businessman from Kerala. It will survive inspection. The papers will hold up under scrutiny for long enough to get you out of India."</p>
+        <p>"And then?"</p>
+        <p>"And then you find a place that doesn't require you to know who you are. You find a life that doesn't require you to answer for what you've done."</p>
+        <p>Pronab gathered what he needed from the safe house. He left Bombay that evening, on a flight to Ceylon that departed just before the IB issued a full alert for his capture.</p>
+        <p>As the airplane climbed into the sky above the Indian Ocean, Pronab looked back at the country he'd spent his entire life trying to protect. The country had protected itself by turning on him. The machinery had rejected the man who'd tried to maintain it.</p>
+        <p>Somewhere below, the KGB was still eliminating names from the execution list. Somewhere below, the IB was reorganizing after the discovery of the penetration. Somewhere below, Robert Crowley was sitting in an office in Washington, explaining failure.</p>
+        <p>And somewhere on the Indian Ocean, a ship was carrying Ravi away from all of it.</p>
+        <p>Pronab closed his eyes and let the medication in his bloodstream—the last dregs of doxepam, supplemented with new pills Davies had provided—carry him toward sleep.</p>
+        <p>He dreamed of the Calcutta riots, of a girl being dragged from a window, of the moment when violence became inevitable because no institution could contain it.</p>
+        <p>He dreamed of the protocols he'd built and the way they'd become weapons.</p>
+        <p>He dreamed of Ravi, and of the ocean between them, and of the knowledge that he would never see his friend again.</p>
+      </div>
+    </section>
+
+    <div class="book-end-rule">
+      <span class="book-end-label">End of Book Two: The Extraction</span>
+    </div>
+
+  </section><!-- /book2 -->
+
+  <!-- ════════════════════════════════════════════════════════ -->
+  <!-- BOOK THREE                                                -->
+  <!-- ════════════════════════════════════════════════════════ -->
+
+  <section id="book3">
+    <div class="book-header">
+      <div class="book-eyebrow">THE SHADOW APPARATUS</div>
+      <div class="book-title">Book Three: The Fall</div>
+      <div class="book-rule"></div>
+    </div>
+
+    <!-- Part One -->
+    <section id="b3p1" class="section-prose book-first-part">
+      <div class="part-header">
+        <div class="part-label">Part One</div>
+        <div class="part-title">Colombo</div>
+      </div>
+      <div class="prose">
+        <p>Pronab spent three weeks in Colombo, which was long enough to establish a routine and short enough that the routine didn't become a life.</p>
+        <p>He rented a room in a boarding house near the harbor. He bought used books from a market stall. He drank tea in the early mornings and whiskey in the late nights. He took no medication. He slept poorly. He waited for the internal systems to collapse, which they did with remarkable speed.</p>
+        <p>The tremor in his hands became a constant. The insomnia became a feature rather than a symptom. His left ear, which had been partially functional, seemed to be shutting down completely—the frequencies narrowing, the world becoming increasingly silent on that side.</p>
+        <p>He read the newspapers. The execution list was being executed. Eleven dead in the first three weeks. Another six disappeared. Three in custody. The rest had gone underground or fled the country.</p>
+        <p>Ravi's ship had made port in London. Pronab saw a brief mention in a shipping news section—the manifest listed passengers by point of origin, not by name. But Ravi was there, somewhere in that city, beginning the process of forgetting India.</p>
+        <p>And then, on a Tuesday morning, a message arrived.</p>
+        <p>A man in the boarding house, a merchant who came and went at irregular intervals, left an envelope on Pronab's bedside table. Inside was a single sheet of paper with a typewritten message:</p>
+        <p>"Crowley is moving again. New timeline. Bhabha's next flight: Air India 101, departing Delhi, tomorrow, 14:00. The aircraft will be sabotaged during takeoff sequence. Bhabha will die. Forty people will die with him. If you want to prevent this, return to India. Window closes in 24 hours. Contact Davies. The address is below."</p>
+        <p>The address was the British High Commission in New Delhi.</p>
+        <p>Pronab held the paper and understood, without being told, that this was a test. This was Davies testing whether Pronab had truly disappeared or whether he could be called back into service. This was the British intelligence apparatus dangling a second chance in front of him, knowing exactly what he would do with it.</p>
+        <p>He left Colombo that evening on a flight to Madras. From Madras, a taxi to the railway station. From the railway station, a train to New Delhi.</p>
+        <p>By the time he arrived, twenty hours had passed. Bhabha's flight would board at 13:00. Flight 101 would depart at 14:00.</p>
+        <p>Eighteen hours and twenty-six minutes remained.</p>
+      </div>
+    </section>
+
+    <!-- Part Two -->
+    <section id="b3p2" class="section-prose">
+      <div class="part-header">
+        <div class="part-rule-top"></div>
+        <div class="part-label">Part Two</div>
+        <div class="part-title">The Convergence</div>
+      </div>
+      <div class="prose">
+        <p>Davies was waiting in a safe house in the Lutyen's area of Delhi. The man looked older, or perhaps Pronab was seeing him more clearly now that the structures of authority had dissolved.</p>
+        <p>"You came back," Davies said.</p>
+        <p>"Where is Crowley?"</p>
+        <p>"The Oberoi. Same as before. He's learned from the last operation. This time, he's being more direct. He's not hiding in maintenance protocols. He's placing the charge directly on the aircraft."</p>
+        <p>"How?"</p>
+        <p>"Through a modification in the landing gear assembly. The charge detonates when the landing gear is fully retracted during the climb to altitude. It's rigged to create a cascade failure in the hydraulic systems. The aircraft will lose all structural integrity. The debris field will be scattered across the city."</p>
+        <p>Pronab understood the mathematics. This wasn't a subtle operation. This was a statement. This was Crowley saying: I tried subtle, and you defeated subtle. Now I'm going to destroy everything.</p>
+        <p>"When does he move?" Pronab asked.</p>
+        <p>"At dawn. The aircraft is scheduled for routine maintenance this evening. It'll be unsupervised for ninety minutes starting at 05:00 AM. That's when Crowley's people will place the charge."</p>
+        <p>"How many operatives?"</p>
+        <p>"Four. Possibly five. Crowley isn't taking chances this time."</p>
+        <p>"And Bhabha?"</p>
+        <p>"Unaware. As far as Bhabha knows, this is a routine flight. He's booked under his own name. He's checking in early. He's completely vulnerable."</p>
+        <p>Pronab looked at Davies. The man was drinking gin again, in the early morning, in the kind of safe house where no one asked questions about daytime drinking.</p>
+        <p>"What do you want me to do?"</p>
+        <p>"Stop them," Davies said simply. "However you need to. Use whatever resources are available. Stop the charge from being placed."</p>
+        <p>"And if I can't?"</p>
+        <p>"Then Bhabha dies. Forty people die. And we continue the game as if none of this happened."</p>
+        <p>Pronab understood. This was how intelligence work functioned. People were game pieces. Outcomes were statistical probabilities. Morality was a concept that didn't survive the first briefing.</p>
+        <p>"I'll need access to the airport," Pronab said.</p>
+        <p>"You have forged credentials. You have a weapon. You have what's left of your capability. That's all you have."</p>
+      </div>
+    </section>
+
+    <!-- Part Three -->
+    <section id="b3p3" class="section-prose">
+      <div class="part-header">
+        <div class="part-rule-top"></div>
+        <div class="part-label">Part Three</div>
+        <div class="part-title">The Burn</div>
+      </div>
+      <div class="prose">
+        <p>Pronab didn't go directly to the airport.</p>
+        <p>Instead, he went to Ravi's house in South Delhi.</p>
+        <p>The safe house where Ravi had been kept was still standing, still empty. Pronab went through it methodically, looking for any indication of the KGB having found it. The door locks were intact. The windows showed no signs of forced entry.</p>
+        <p>But the KGB was smart. The KGB was patient. They would have found the location eventually.</p>
+        <p>Pronab left the safe house and drove toward Old Delhi, toward the tailor's shop where Pronab's journey had really begun, where Sarkar had arranged the first extraction of Bezmenov.</p>
+        <p>Sarkar was dead.</p>
+        <p>Pronab found his body in the back room of the shop, along with two KGB operatives who'd been waiting for the IB officer they knew would eventually come back.</p>
+        <p>The fight was short and brutal.</p>
+        <p>Pronab killed both operatives. He didn't take time to minimize the violence. He used the knife because guns were loud and time was finite. The first operative bled out on the floor of the tailor's shop. The second operative made it as far as the doorway before Pronab caught him and broke his neck.</p>
+        <p>Sarkar had been shot. Multiple times. The execution list. Sarkar had helped shelter Bezmenov, had helped arrange the first extraction, had marked himself as a target.</p>
+        <p>Pronab sat on the floor of the tailor's shop, surrounded by bodies, and felt something break open inside him. Not mentally. Physically. Some boundary that had been containing the damage finally gave way.</p>
+        <p>He was a man without a country, without an institution, without a mission except the self-created mission of preventing deaths in a game that was designed to produce deaths.</p>
+        <p>He drove to the airport.</p>
+      </div>
+    </section>
+
+    <!-- Part Four -->
+    <section id="b3p4" class="section-prose">
+      <div class="part-header">
+        <div class="part-rule-top"></div>
+        <div class="part-label">Part Four</div>
+        <div class="part-title">The Maintenance Window</div>
+      </div>
+      <div class="prose">
+        <p>The maintenance bay was dark at 05:00 AM. Pronab waited in the shadows with the Tokarev and the knife, watching for Crowley's people.</p>
+        <p>They arrived in two vehicles: a maintenance truck and a sedan. Four men emerged, all wearing maintenance uniforms, all carrying the bearing of people who understood how to move through secure locations without drawing attention.</p>
+        <p>The lead operative—a man with the musculature of someone trained in combat—approached the aircraft's landing gear assembly. The second operative produced a charge: a compact explosive device, professionally constructed, with a detonation mechanism that looked like it could be remotely triggered or mechanically triggered based on pressure differential.</p>
+        <p>Pronab fired.</p>
+        <p>The shot took the lead operative in the back. It was not a clean kill. It was loud and it was messy and it created chaos, which was what Pronab needed.</p>
+        <p>The remaining three operatives scattered. One reached for a weapon. Pronab fired again. The second operative went down. The third operative—a smaller man, possibly the electronics specialist—ran toward the maintenance truck.</p>
+        <p>Pronab chased him. The operative was fast, but Pronab was desperate. Desperation was faster.</p>
+        <p>They collided near the truck. Hand-to-hand combat in the space between the aircraft and the maintenance bay walls. The operative was trained—probably a former military, probably someone who'd been recruited by the CIA for exactly this kind of operation. But he'd never fought a man who had nothing left to lose.</p>
+        <p>Pronab broke his arm. Then broke his nose. Then used the knife to ensure the operative wouldn't be running anywhere.</p>
+        <p>The fourth operative was waiting with a weapon. Pronab saw the flash of the barrel, saw the movement, didn't move fast enough. The bullet caught him in the left shoulder, passing through muscle and bone.</p>
+        <p>Pain detonated.</p>
+        <p>Pronab responded with the gun. Two shots. Both of them found the fourth operative. The operative went down.</p>
+        <p>Pronab stood in the maintenance bay, bleeding from his shoulder, holding the Tokarev in a hand that was shaking badly enough to make accurate shooting impossible.</p>
+        <p>The charge was still sitting where the lead operative had dropped it.</p>
+        <p>Pronab picked it up with his right hand. It was heavier than he expected. It was also beautifully constructed—the kind of engineering that came from resources and expertise.</p>
+        <p>He disabled it by examining the mechanism and removing three critical components. It was no longer a charge. It was a useless collection of metal and electronics.</p>
+        <p>He looked at his watch. 05:34 AM. Bhabha's flight would board at 13:00. Flight 101 would depart at 14:00.</p>
+        <p>Eighteen hours and twenty-six minutes remained.</p>
+      </div>
+    </section>
+
+    <!-- Part Five -->
+    <section id="b3p5" class="section-prose">
+      <div class="part-header">
+        <div class="part-rule-top"></div>
+        <div class="part-label">Part Five</div>
+        <div class="part-title">The Second Message</div>
+      </div>
+      <div class="prose">
+        <p>Pronab made it as far as the airport parking lot before Crowley found him.</p>
+        <p>The man was waiting beside a car, standing in the pre-dawn darkness with the bearing of someone who'd been expecting exactly this outcome.</p>
+        <p>"You again," Crowley said.</p>
+        <p>His accent was pure American. His bearing was pure military. And his eyes—his eyes contained the complete absence of doubt.</p>
+        <p>"The charge," Pronab said.</p>
+        <p>"Yes. My people are dead. My operation is disrupted. Again." Crowley smiled. It was not a smile that contained any humor. "You know what fascinates me about you, Chatterjee? You keep thinking that you can win. You keep thinking that if you just disrupt this operation or that operation, the outcome will change. But you can't change the outcome. The outcome is inevitable. Bhabha dies because he has to die. India stays weak because weakness is the natural state of nations that breed like cattle."</p>
+        <p>Pronab understood. This was beyond intelligence work. This was beyond the game. This was something more fundamental. This was a man expressing a philosophy that had no counterargument because it contained no logic.</p>
+        <p>"I'm going to kill you," Pronab said.</p>
+        <p>Crowley laughed. It was a real laugh—the laugh of someone who found genuine amusement in another person's delusion.</p>
+        <p>"You're welcome to try. But before you do, I want you to know something. This operation is already in motion. Bhabha is scheduled to depart at 14:00. By 14:15, the aircraft will be experiencing hydraulic failure. By 14:25, the aircraft will be experiencing structural failure. By 14:30, the aircraft will be debris scattered across the Delhi suburbs."</p>
+        <p>"You've already placed another charge," Pronab said.</p>
+        <p>"Not 'another charge.' The same charge. My people had backup protocols. When the maintenance window was disrupted, when my team reported failure, they activated contingency planning. There's another charge on that aircraft right now. And you can't find it. Because this time, I'm not hiding it in the maintenance protocols. I'm hiding it inside."</p>
+        <p>"Inside the aircraft?"</p>
+        <p>"Inside the aircraft. One of my operatives—a maintenance engineer with full access—placed it during the evening maintenance check. It's in a location that's not going to be discovered by routine security. It's in a location that's not going to be found by Bhabha's personal security. It's going to stay hidden until the aircraft reaches altitude, at which point it's going to activate, and Bhabha is going to die."</p>
+        <p>Pronab raised the Tokarev. His hand was shaking. The bullet would be accurate enough at this range, but not much beyond.</p>
+        <p>"You should have stayed in Colombo," Crowley said. "You should have accepted your defeat. Instead, you came back, and now you get to watch the outcome play out exactly as it was always going to play out."</p>
+        <p>Pronab fired.</p>
+        <p>The shot was wild. It passed between them. Crowley didn't flinch. He simply reached into his jacket and pulled out his own weapon—a Colt M1911, American military issue, the same gun that had probably killed dozens of people in the service of American interests.</p>
+        <p>"Now you die," Crowley said.</p>
+        <p>The shot came from a different direction. Not Crowley. Not Pronab. From the darkness at the edge of the parking lot.</p>
+        <p>Crowley's weapon fell from his hand. He looked down at the blood that had suddenly appeared on his chest, and his expression changed from certainty to confusion.</p>
+        <p>"What—" he said.</p>
+        <p>Another shot. Crowley went down.</p>
+        <p>A woman emerged from the darkness. It was the woman operative from the Soviet Embassy, the one Pronab had struck unconscious in the train station and the safe house. She was holding a Tokarev, and her left eye was still covered with a bandage.</p>
+        <p>"Shebarshin authorized me to eliminate the American," the woman said in Russian-accented English. "The American is a liability. The American has drawn too much attention."</p>
+        <p>"And Bhabha?" Pronab asked.</p>
+        <p>"Bhabha is still going to die. Because the CIA's charge is real, and Shebarshin has authorized a second charge to be placed as well. When Flight 101 explodes, it will appear to be an American operation. When the debris is examined, American materials will be found. Your government will blame the Americans. The Americans will blame the Soviets. And in the chaos, the KGB's interests in India will be secure."</p>
+        <p>Pronab understood. This was the game operating at a level above both the CIA and the IB. The KGB had known about the CIA operation all along. The KGB had let it proceed, had let Pronab disrupt the first attempt, and had then positioned themselves to exploit the second attempt.</p>
+        <p>Every move he'd made had been anticipated. Every action had been incorporated into someone else's plan.</p>
+        <p>"I'm going to kill you," Pronab said.</p>
+        <p>The woman lowered her weapon. "You're welcome to try. But I suggest you do something more useful with your remaining time. Because Flight 101 departs in twelve hours, and there's nothing you can do to prevent the detonation. Bhabha will die. Your mission will fail. And the machinery will continue grinding forward, as it always does."</p>
+        <p>She walked away, disappearing into the pre-dawn darkness. Pronab let her go. He was out of ammunition. He was out of options. He was out of everything except the terrible clarity of understanding that he'd been a game piece all along.</p>
+      </div>
+    </section>
+
+    <!-- Part Six -->
+    <section id="b3p6" class="section-prose">
+      <div class="part-header">
+        <div class="part-rule-top"></div>
+        <div class="part-label">Part Six</div>
+        <div class="part-title">The Last Move</div>
+      </div>
+      <div class="prose">
+        <p>Pronab drove back to the safe house where Davies was waiting.</p>
+        <p>Davies listened without interrupting. When Pronab finished, Davies stood and walked to the window, as he always did when faced with a problem that didn't have a solution.</p>
+        <p>"There's a charge on the aircraft," Davies said. "Placed by the CIA. A second charge is possibly being placed by the KGB. And you have no way to find either charge because both of them are hidden in locations that aren't accessible through normal security protocols."</p>
+        <p>"Yes."</p>
+        <p>"And you need to find and disable both charges before Bhabha boards the aircraft."</p>
+        <p>"Yes."</p>
+        <p>"That's impossible," Davies said.</p>
+        <p>"I know."</p>
+        <p>"But you're going to try anyway."</p>
+        <p>"Yes."</p>
+        <p>Davies turned from the window. For the first time, Pronab saw something in Davies's expression that might have been respect, or might have been pity. It was impossible to distinguish between the two.</p>
+        <p>"All right," Davies said. "But you need help. And the only help available is the one thing you don't want to accept."</p>
+        <p>"What?"</p>
+        <p>"Contact the IB. Tell them about both charges. Tell them that Bhabha is a target. Tell them everything. They have access to the aircraft. They have the resources to search every inch of the plane. You don't."</p>
+        <p>Pronab understood what Davies was asking. Davies was asking him to return to the institution that had betrayed him, to the machinery that had rejected him, to the system that he'd realized was a trap.</p>
+        <p>"If I do that," Pronab said, "I'll be arrested."</p>
+        <p>"Yes. But Bhabha will live."</p>
+        <p>"And then what happens to me?"</p>
+        <p>"Then you go to trial for treason. You're convicted. You spend ten or fifteen years in a prison. And when you're released, you're forgotten. But Bhabha will live. Forty other people will live. The game will continue, but the game will continue with Bhabha alive."</p>
+        <p>Pronab sat in the safe house, surrounded by the machinery of intelligence work, and felt the full weight of the trap he'd been walking into since the moment he'd noticed the first anomaly in the intercepts.</p>
+        <p>He called the IB headquarters.</p>
+      </div>
+    </section>
+
+    <!-- Part Seven -->
+    <section id="b3p7" class="section-prose">
+      <div class="part-header">
+        <div class="part-rule-top"></div>
+        <div class="part-label">Part Seven</div>
+        <div class="part-title">The Return</div>
+      </div>
+      <div class="prose">
+        <p>The IB came for him at 09:00 AM.</p>
+        <p>Three vehicles. Eight men. All of them armed. They didn't treat him with anger or violence. They treated him with the professional courtesy reserved for men who'd served the institution, even if they'd served it by destroying it.</p>
+        <p>Pronab was placed in a car with two guards. During the drive to headquarters, one of the guards turned to him and said, quietly, "You told us about the charges."</p>
+        <p>"Yes."</p>
+        <p>"The technicians found the first charge. It was in the landing gear assembly, exactly where you said it would be. They're searching for the second charge now."</p>
+        <p>"How much time?"</p>
+        <p>"Three hours. That's how much time they have to find the second charge before Bhabha's flight departs."</p>
+        <p>Pronab closed his eyes. Three hours. The probability of finding a professionally hidden charge in three hours was low. The probability of having time to disable it, assuming they found it, was even lower. But it was the only probability that existed.</p>
+        <p>At IB headquarters, Pronab was taken directly to an interrogation room. The room was familiar—he'd used it hundreds of times himself. The metal table, the metal chairs, the mirror that wasn't actually a mirror but a window with observers on the other side.</p>
+        <p>The IB chief entered the room alone.</p>
+        <p>The chief—a man named Varma, who'd replaced Mohan after Mohan's retirement—sat across from Pronab and looked at him with an expression of profound disappointment.</p>
+        <p>"You've destroyed this organization," Varma said.</p>
+        <p>"Yes."</p>
+        <p>"You've exposed the network that should have remained hidden. You've compromised assets that should have remained in place. You've created a security crisis that will take years to repair."</p>
+        <p>"Yes."</p>
+        <p>"And you did all of this because of a principle. Because you believed the institution should remain pure. Because you couldn't accept that institutions are compromised by nature, by design, by the simple fact that they're composed of human beings."</p>
+        <p>Pronab said nothing.</p>
+        <p>"The charge has been found," Varma said. "It was exactly where you said it would be: in the fuselage, in a section that's not easily accessible during standard maintenance. Bhabha will be able to board his flight. Bhabha will be able to depart. Bhabha will live."</p>
+        <p>"And?"</p>
+        <p>"And you're being charged with multiple crimes: obstruction of justice, unauthorized access to government facilities, aid to a fugitive, conspiracy to undermine the security of the nation, and treason. You will stand trial. The trial will be closed, for security reasons. You will be convicted."</p>
+        <p>"I know."</p>
+        <p>"Do you regret it?"</p>
+        <p>Pronab thought about Sarkar, dead in the tailor's shop. He thought about Ravi, alive in London. He thought about the forty-three people on the execution list, most of whom were now dead. He thought about Homi Bhabha, who would live to see another day, would perhaps make contributions to India's nuclear program, would perhaps die peacefully in his bed surrounded by family and scientific journals.</p>
+        <p>"No," Pronab said.</p>
+      </div>
+    </section>
+
+    <!-- Part Eight -->
+    <section id="b3p8" class="section-prose">
+      <div class="part-header">
+        <div class="part-rule-top"></div>
+        <div class="part-label">Part Eight</div>
+        <div class="part-title">The Flight</div>
+      </div>
+      <div class="prose">
+        <p>Pronab was held in an IB detention facility while awaiting trial.</p>
+        <p>He was given a cell with a bed, a toilet, and a single window that looked out onto the wall of an adjacent building. The medication he'd been taking—the doxepam, the tranquilizers—had been withheld as a matter of security protocol. After three days without medication, his body began to exhibit the symptoms of withdrawal: tremors, sweating, hallucinations at the edges of his vision.</p>
+        <p>On the fourth day, a guard brought him a newspaper.</p>
+        <p>Homi Bhabha's flight had departed on schedule. The aircraft had climbed to 14,000 feet. The aircraft had experienced no mechanical failures. The aircraft had successfully crossed the Arabian Sea and had made contact with air traffic control in the Middle East.</p>
+        <p>Bhabha had survived.</p>
+        <p>In the newspaper article about the flight, Pronab found a single sentence buried in the middle: "Sources within the government suggest that the flight had been subject to increased security protocols due to unspecified intelligence regarding a possible threat. The threat was neutralized through government action."</p>
+        <p>That was how it ended. Not with any acknowledgment of what had been done, not with any statement about the charge that had been found and disabled, not with any reference to the man who'd provided the intelligence. Simply: the threat was neutralized through government action.</p>
+        <p>Pronab folded the newspaper and set it on his cot.</p>
+        <p>He was a ghost now. He'd destroyed his past and created his future, and the future was a cell with a window that looked out onto a wall.</p>
+      </div>
+    </section>
+
+    <!-- Part Nine -->
+    <section id="b3p9" class="section-prose">
+      <div class="part-header">
+        <div class="part-rule-top"></div>
+        <div class="part-label">Part Nine</div>
+        <div class="part-title">The Trial</div>
+      </div>
+      <div class="prose">
+        <p>The trial lasted three days and was conducted in a room with no windows and no audience except for the military judges who'd been assigned to decide his fate.</p>
+        <p>Pronab was asked to explain his actions. He attempted to explain about the intercepts, the codebook compromises, the realization that his protocols had failed. The judges listened without interrupting, and their faces remained completely neutral.</p>
+        <p>The prosecution presented evidence: photographs from the safe houses, documentation of the charges he'd placed, testimony from IB officers about his actions. The evidence was thorough and methodical.</p>
+        <p>The defense—a lawyer assigned by the government—argued that Pronab had been attempting to protect the nation from a genuine security threat. The lawyer argued that the CIA had been conducting an assassination operation on Indian soil, and that preventing such an operation was within Pronab's authority, if not his jurisdiction.</p>
+        <p>The judges listened to this argument without changing expression.</p>
+        <p>On the final day, Pronab was asked if he had anything to say in his own defense. He stood and looked at the three judges—military officers in dress uniforms, men who'd spent their careers following protocols and respecting hierarchies.</p>
+        <p>"I was wrong," Pronab said. "Not about the infiltration. Not about the protocols. I was wrong about the fundamental question: whether it's possible to fight a system from inside the system. The answer is no. The system consumes everyone who tries. The system takes your intention and converts it into fuel for its own machinery. The only way to fight the system is from outside it, and the moment you step outside, you're no longer human. You're a weapon. And weapons don't have agency. Weapons just do what they're pointed at."</p>
+        <p>"Are you expressing remorse?" one of the judges asked.</p>
+        <p>"No," Pronab said. "I'm expressing clarity."</p>
+        <p>The judges deliberated for four hours. When they returned, they announced their verdict: guilty on all charges. The sentence was fifteen years in a government prison, to be served in isolation, with all pension and service benefits revoked.</p>
+        <p>Pronab was led from the courtroom in manacles.</p>
+      </div>
+    </section>
+
+    <!-- Part Ten -->
+    <section id="b3p10" class="section-prose">
+      <div class="part-header">
+        <div class="part-rule-top"></div>
+        <div class="part-label">Part Ten</div>
+        <div class="part-title">The Seam Closes</div>
+      </div>
+      <div class="prose">
+        <p>The prison was located in the desert outside Jodhpur, a place designed to be as removed from human civilization as possible. Pronab was placed in a cell that was identical to a thousand other cells: concrete walls, a metal bed, a toilet, a window that looked out onto other cells.</p>
+        <p>In the first month, he attempted suicide. He tore strips from the bedsheet and attempted to hang himself from the cell bars. A guard found him and cut him down. After that, the bedsheet was replaced with a material that couldn't be torn.</p>
+        <p>In the second month, he stopped eating. The guards force-fed him, inserting a tube down his throat, pouring nutrient slurry into his stomach. After three weeks of this, he gave up on resistance.</p>
+        <p>In the third month, he received a visitor.</p>
+        <p>Davies came to the prison in a suit that suggested diplomatic credentials. They spoke in a visiting room, with a guard present but positioned far enough away to avoid overhearing the conversation.</p>
+        <p>"Ravi is safe," Davies said. "He's working in London. He has a new name and a new life. He's writing again—novels, not journalism. Novels about the partition and the years after, told from the perspective of someone who escaped."</p>
+        <p>"Good," Pronab said.</p>
+        <p>"Bezmenov is in London as well. He's been extensively debriefed. The British are using the intelligence from his files to reshape the entire intelligence architecture in India. The KGB is going to have a difficult time recruiting assets over the next few years."</p>
+        <p>"And Bhabha?"</p>
+        <p>"Bhabha is alive. He's continuing his work on India's nuclear program. He's given lectures in Geneva and Vienna. He's living the life he would have lived."</p>
+        <p>Pronab understood. This was Davies telling him that his sacrifice had meant something, that the game had been played and the outcome had been favorable, that he could now die knowing that his existence had served a purpose.</p>
+        <p>"When will I be released?" Pronab asked.</p>
+        <p>"Probably never," Davies said. "Fifteen years is a long sentence. You're forty-six now. In fifteen years, you'll be sixty-one. The Indian government has a short memory, but the amnesia has limits. You've done damage that can't be forgotten. You'll spend the rest of your life in this cell."</p>
+        <p>"I know," Pronab said.</p>
+        <p>Davies stood to leave. At the door, he turned back.</p>
+        <p>"The woman operative," Davies said. "The KGB operative. She was killed in a car accident three months ago. Shebarshin probably arranged it. She knew too much about the Bhabha operation. She was becoming a liability."</p>
+        <p>Pronab nodded. This was how the machinery worked. Everything resolved in death or disappearance or the assumption of new identities.</p>
+        <p>After Davies left, Pronab returned to his cell.</p>
+      </div>
+    </section>
+
+    <!-- Part Eleven -->
+    <section id="b3p11" class="section-prose">
+      <div class="part-header">
+        <div class="part-rule-top"></div>
+        <div class="part-label">Part Eleven</div>
+        <div class="part-title">The Seam Opens Again</div>
+      </div>
+      <div class="prose">
+        <p>In the fourth month of his imprisonment, Pronab began to understand something that Davies had left unsaid.</p>
+        <p>Bhabha was not alive because of his intervention. Bhabha was alive because the institutions had allowed Bhabha to live. The charge that had been found on the aircraft had been found because the IB had conducted a search based on Pronab's intelligence. But that search would have happened anyway, because other assets had reported the CIA operation. The charge might have been found even without Pronab's intervention.</p>
+        <p>And even if the charge hadn't been found, what would have changed? Another scientist would have taken Bhabha's place. The nuclear program would have continued. The game would have proceeded exactly as it was always going to proceed.</p>
+        <p>The only thing Pronab's intervention had actually changed was his own life. He had destroyed his career, his freedom, his identity. He had become invisible. He had become a ghost in a prison cell in the desert.</p>
+        <p>And somewhere, in some briefing room in Langley, Robert Crowley's replacement was planning the next operation. And somewhere, in some office in Moscow, a new KGB Resident was reorganizing the network that Bezmenov had exposed. And somewhere, in some building in New Delhi, a new IB chief was implementing new protocols designed to prevent the kind of infiltration that Pronab's protocols had failed to prevent.</p>
+        <p>The machinery had paused briefly. The machinery had recalibrated. And now the machinery was running again.</p>
+        <p>Pronab lay on his metal bed in his cell and felt the full weight of meaninglessness.</p>
+      </div>
+    </section>
+
+    <!-- Epilogue -->
+    <section id="epilogue" class="section-prose">
+      <div class="part-header">
+        <div class="part-rule-top"></div>
+        <div class="part-label">Epilogue</div>
+        <div class="part-title">The Anniversary</div>
+      </div>
+      <div class="prose">
+        <p>On the anniversary of Bhabha's flight, a guard brought Pronab a newspaper.</p>
+        <p>The headline read: "Homi Bhabha Dies in Plane Crash."</p>
+        <p>The article explained that on June 8th, less than a year after the "incident" that had been the subject of intense security analysis, Bhabha's aircraft had collided with another plane in the vicinity of the Alps. Both aircraft had been destroyed. All passengers and crew had been killed.</p>
+        <p>Pronab read the article twice.</p>
+        <p>The crash, according to official reports, was caused by a miscommunication between air traffic controllers. A Zurich tower had cleared both aircraft for the same flight path, but neither pilot had been aware that both aircraft were occupying that space. The collision was inevitable. The death toll was total.</p>
+        <p>No mention was made of sabotage. No investigation was launched. No charges were filed. The FAA released a routine statement expressing regret for the loss of life and recommending changes to communication protocols.</p>
+        <p>In other words, the CIA—or someone very much like them—had simply tried again. And this time, in a location beyond the reach of the Indian government's investigation, they had succeeded.</p>
+        <p>Pronab set down the newspaper.</p>
+        <p>He understood, with a clarity that was almost unbearable, the full scope of his failure.</p>
+        <p>He had not saved Bhabha. He had merely delayed Bhabha's death by eleven months. He had fought against the machinery, and the machinery had adjusted. He had prevented one operation, and the machinery had conducted another. He had sacrificed his freedom and his identity, and the outcome had been the same: Bhabha was dead, forty people were dead, and the machinery continued grinding forward as if he'd never existed.</p>
+        <p>The seam that he'd opened—the place where the KGB and the CIA and the IB had come together in a tangle of competing interests—had closed. The institutions had absorbed the knowledge of his actions and had converted that knowledge into improved operational security.</p>
+        <p>He'd become part of the machinery. He'd become part of the system that he'd tried to fight.</p>
+        <p>Pronab lay on his metal bed and didn't move for three days.</p>
+        <p>The guards force-fed him. He didn't resist. He didn't attempt suicide. He simply lay there and waited for time to do what violence couldn't.</p>
+        <p>In the years that followed, he would occasionally receive visitors: Davies, to keep him updated on Ravi's life in London; a lawyer, to handle appeals that were always denied; a priest, who attempted to provide spiritual comfort but found nothing in Pronab that could be reached by prayer.</p>
+        <p>Pronab aged. His hearing loss became complete—the right ear finally failing, leaving him in a world of silence. His hands, once steady instruments of violence and protection, began to tremble constantly. His mind, once focused and analytical, became lost in a fog of chemical imbalance and profound depression.</p>
+        <p>He became what the prison was designed to create: a man who was functionally dead while remaining technically alive.</p>
+        <p>And in that state, he finally achieved what he'd been searching for since the Calcutta riots of 1947: peace.</p>
+        <p>Not through victory. Not through justice. Not through any achievement of meaning.</p>
+        <p>But through the complete acceptance that life was machinery, and machines didn't require consciousness to operate.</p>
+      </div>
+    </section>
+
+    <div class="book-end-rule" style="padding-bottom:60px;">
+      <span class="book-end-label">End of Book Three: The Fall</span>
+      <br><br>
+      <span class="book-end-label" style="opacity:.5;">End of The Shadow Apparatus</span>
+    </div>
+
+  </section><!-- /book3 -->
+
+</div><!-- /content -->
+</main>
+</div><!-- /layout -->
+
+<script>
+(function(){
+  'use strict';
+
+  // ── Elements
+  var hamburger   = document.getElementById('hamburgerBtn');
+  var sidebar     = document.getElementById('sidebar');
+  var overlay     = document.getElementById('sidebarOverlay');
+  var progressFill= document.getElementById('progressFill');
+  var topChapter  = document.getElementById('topChapter');
+  var topDivider  = document.getElementById('topDivider');
+
+  // ── Sidebar toggle (mobile)
+  function openSidebar(){
+    sidebar.classList.add('open');
+    overlay.classList.add('visible');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeSidebar(){
+    sidebar.classList.remove('open');
+    overlay.classList.remove('visible');
+    document.body.style.overflow = '';
+  }
+  hamburger.addEventListener('click', function(){
+    sidebar.classList.contains('open') ? closeSidebar() : openSidebar();
+  });
+  overlay.addEventListener('click', closeSidebar);
+
+  // ── Book toggle accordions
+  var bookToggles = document.querySelectorAll('.sb-book-toggle');
+  bookToggles.forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var targetId = btn.getAttribute('data-target');
+      var parts = document.getElementById(targetId);
+      var isOpen = parts.classList.contains('open');
+      // Close all
+      document.querySelectorAll('.sb-parts').forEach(function(p){ p.classList.remove('open'); });
+      document.querySelectorAll('.sb-book-toggle').forEach(function(b){ b.classList.remove('open'); b.setAttribute('aria-expanded','false'); });
+      if(!isOpen){
+        parts.classList.add('open');
+        btn.classList.add('open');
+        btn.setAttribute('aria-expanded','true');
+      }
+    });
+  });
+
+  // ── Close sidebar on nav link click (mobile)
+  document.querySelectorAll('.sb-part-link').forEach(function(link){
+    link.addEventListener('click', function(){
+      if(window.innerWidth <= 860) closeSidebar();
+    });
+  });
+
+  // ── Reading progress bar
+  function updateProgress(){
+    var scrollTop = document.documentElement.scrollTop || document.body.scrollTop;
+    var scrollHeight = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+    var pct = scrollHeight > 0 ? (scrollTop / scrollHeight) * 100 : 0;
+    progressFill.style.width = pct + '%';
+  }
+
+  // ── ScrollSpy: highlight current section in sidebar + update topbar
+  var sections = [];
+  var sectionMeta = [
+    {id:'b1p1', label:'Part One: The Anomaly'},
+    {id:'b1p2', label:'Part Two: The Cipher'},
+    {id:'b1p3', label:'Part Three: The Violence'},
+    {id:'b1p4', label:'Part Four: The Seam Opens'},
+    {id:'b2p1', label:'Part One: The Hunt Begins'},
+    {id:'b2p2', label:'Part Two: The Seam Opens'},
+    {id:'b2p3', label:'Part Three: The Market Chase'},
+    {id:'b2p4', label:'Part Four: The Window'},
+    {id:'b2p5', label:'Part Five: The Reconnaissance'},
+    {id:'b2p6', label:'Part Six: The Airport'},
+    {id:'b2p7', label:'Part Seven: The Crow and the Engineer'},
+    {id:'b2p8', label:'Part Eight: The Reckoning'},
+    {id:'b2p9', label:'Part Nine: The Reckoning Continues'},
+    {id:'b2p10',label:'Part Ten: The Delivery'},
+    {id:'b3p1', label:'Part One: Colombo'},
+    {id:'b3p2', label:'Part Two: The Convergence'},
+    {id:'b3p3', label:'Part Three: The Burn'},
+    {id:'b3p4', label:'Part Four: The Maintenance Window'},
+    {id:'b3p5', label:'Part Five: The Second Message'},
+    {id:'b3p6', label:'Part Six: The Last Move'},
+    {id:'b3p7', label:'Part Seven: The Return'},
+    {id:'b3p8', label:'Part Eight: The Flight'},
+    {id:'b3p9', label:'Part Nine: The Trial'},
+    {id:'b3p10',label:'Part Ten: The Seam Closes'},
+    {id:'b3p11',label:'Part Eleven: The Seam Opens Again'},
+    {id:'epilogue',label:'Epilogue: The Anniversary'}
+  ];
+
+  sectionMeta.forEach(function(m){
+    var el = document.getElementById(m.id);
+    if(el) sections.push({el:el, id:m.id, label:m.label});
+  });
+
+  var bookSectionMap = {
+    'b1':'sb-parts-1','b2':'sb-parts-2','b3':'sb-parts-3',
+    'epilogue':'sb-parts-3'
+  };
+  var bookToggleMap = {
+    'b1':'sb-book1','b2':'sb-book2','b3':'sb-book3',
+    'epilogue':'sb-book3'
+  };
+
+  var currentActive = null;
+
+  function getBookKey(id){
+    if(id.indexOf('b1')===0) return 'b1';
+    if(id.indexOf('b2')===0) return 'b2';
+    if(id.indexOf('b3')===0||id==='epilogue') return id==='epilogue'?'epilogue':'b3';
+    return 'b1';
+  }
+
+  function activateSection(id){
+    if(id === currentActive) return;
+    currentActive = id;
+
+    // Remove all active classes
+    document.querySelectorAll('.sb-part-link').forEach(function(l){ l.classList.remove('active'); });
+    document.querySelectorAll('.sb-book-toggle').forEach(function(b){ b.classList.remove('active-book'); });
+
+    // Add active to current link
+    var link = document.querySelector('.sb-part-link[href="#'+id+'"]');
+    if(link){
+      link.classList.add('active');
+      // Scroll link into view in sidebar
+      var sidebarScroll = sidebar.querySelector('.sidebar-scroll');
+      var linkTop = link.offsetTop;
+      var scrollTop = sidebarScroll.scrollTop;
+      var scrollH = sidebarScroll.clientHeight;
+      if(linkTop < scrollTop + 40 || linkTop > scrollTop + scrollH - 40){
+        sidebarScroll.scrollTop = linkTop - scrollH/2;
+      }
+    }
+
+    // Open correct book accordion
+    var bk = getBookKey(id);
+    var partsId = bookSectionMap[bk] || 'sb-parts-1';
+    var toggleContainerId = bookToggleMap[bk] || 'sb-book1';
+    document.querySelectorAll('.sb-parts').forEach(function(p){ p.classList.remove('open'); });
+    document.querySelectorAll('.sb-book-toggle').forEach(function(b){ b.classList.remove('open'); b.setAttribute('aria-expanded','false'); });
+    var targetParts = document.getElementById(partsId);
+    if(targetParts){ targetParts.classList.add('open'); }
+    var toggleContainer = document.getElementById(toggleContainerId);
+    if(toggleContainer){
+      var btn = toggleContainer.querySelector('.sb-book-toggle');
+      if(btn){ btn.classList.add('open','active-book'); btn.setAttribute('aria-expanded','true'); }
+    }
+
+    // Update topbar chapter display
+    var m = sectionMeta.filter(function(x){ return x.id===id; })[0];
+    if(m){
+      topChapter.textContent = m.label.toUpperCase();
+      topChapter.classList.add('active');
+      topDivider.style.display = '';
+    } else {
+      topChapter.textContent = '';
+      topChapter.classList.remove('active');
+      topDivider.style.display = 'none';
+    }
+  }
+
+  // Initial state: hide topbar chapter
+  topDivider.style.display = 'none';
+
+  function onScroll(){
+    updateProgress();
+    var scrollY = window.scrollY || window.pageYOffset;
+    var viewportH = window.innerHeight;
+
+    // Find which section is in view (top 40% of viewport)
+    var activeId = null;
+    for(var i = sections.length - 1; i >= 0; i--){
+      var rect = sections[i].el.getBoundingClientRect();
+      if(rect.top <= viewportH * 0.35){
+        activeId = sections[i].id;
+        break;
+      }
+    }
+    if(activeId) activateSection(activeId);
+  }
+
+  window.addEventListener('scroll', onScroll, {passive:true});
+  onScroll();
+
+})();
+</script>
+
+</body>
+</html>
